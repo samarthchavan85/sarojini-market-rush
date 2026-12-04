@@ -50,11 +50,9 @@ export class Game {
       (_, i) => new Shopper(this.scene, i)
     );
 
-    // AI police officer for Vendor mode.
     this.police = new PoliceOfficer(this.scene, this.state);
     this.police.group.visible = false;
 
-    // AI vendors for Police Officer mode.
     this.vendors = Array.from(
       { length: 4 },
       (_, i) => new VendorNPC(this.scene, i, i % 3 === 0)
@@ -80,7 +78,6 @@ export class Game {
     this.resize();
     window.addEventListener('resize', () => this.resize());
 
-    // L switches between licensed and unlicensed stall choices.
     this.handleLicenseKey = (event) => {
       if (
         event.code !== 'KeyL' ||
@@ -104,26 +101,196 @@ export class Game {
     this.frame = requestAnimationFrame(this.animate);
   }
 
+  // Create the player character container.
   addPlayerMarker() {
     this.playerMarker = new THREE.Group();
-
-    const body = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.34, 0.7, 3, 7),
-      new THREE.MeshStandardMaterial({ color: '#315c83' })
-    );
-
-    body.position.y = 1.0;
-    this.playerMarker.add(body);
-
-    const head = new THREE.Mesh(
-      new THREE.SphereGeometry(0.25, 10, 8),
-      new THREE.MeshStandardMaterial({ color: '#c68e69' })
-    );
-
-    head.position.y = 1.68;
-    this.playerMarker.add(head);
-
     this.scene.add(this.playerMarker);
+
+    this.setPlayerCharacter('vendor');
+  }
+
+  // Change the visible character according to the selected role.
+  setPlayerCharacter(role) {
+    // Remove and dispose of the previous character.
+    while (this.playerMarker.children.length > 0) {
+      const child = this.playerMarker.children[0];
+
+      this.playerMarker.remove(child);
+
+      child.traverse((object) => {
+        if (object.geometry) object.geometry.dispose();
+
+        if (object.material) {
+          if (Array.isArray(object.material)) {
+            object.material.forEach(material => material.dispose());
+          } else {
+            object.material.dispose();
+          }
+        }
+      });
+    }
+
+    const isOfficer = role === 'officer';
+
+    const shirtMaterial = new THREE.MeshStandardMaterial({
+      color: isOfficer ? '#b69a63' : '#315c83',
+      roughness: 0.9
+    });
+
+    const pantsMaterial = new THREE.MeshStandardMaterial({
+      color: isOfficer ? '#494538' : '#343b43',
+      roughness: 0.95
+    });
+
+    const skinMaterial = new THREE.MeshStandardMaterial({
+      color: '#c68e69',
+      roughness: 0.9
+    });
+
+    const darkMaterial = new THREE.MeshStandardMaterial({
+      color: '#292b2d',
+      roughness: 0.9
+    });
+
+    const goldMaterial = new THREE.MeshStandardMaterial({
+      color: '#d8ad48',
+      metalness: 0.35,
+      roughness: 0.55
+    });
+
+    const addMesh = (geometry, material, x, y, z) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(x, y, z);
+      this.playerMarker.add(mesh);
+      return mesh;
+    };
+
+    // Torso.
+    addMesh(
+      new THREE.CapsuleGeometry(0.34, 0.55, 3, 7),
+      shirtMaterial,
+      0,
+      1.05,
+      0
+    );
+
+    // Head.
+    addMesh(
+      new THREE.SphereGeometry(0.25, 10, 8),
+      skinMaterial,
+      0,
+      1.72,
+      0
+    );
+
+    // Legs.
+    for (const side of [-1, 1]) {
+      addMesh(
+        new THREE.BoxGeometry(0.22, 0.62, 0.25),
+        pantsMaterial,
+        side * 0.15,
+        0.35,
+        0
+      );
+
+      // Arms.
+      const arm = addMesh(
+        new THREE.CapsuleGeometry(0.105, 0.48, 3, 6),
+        shirtMaterial,
+        side * 0.42,
+        1.04,
+        0
+      );
+
+      arm.rotation.z = side * -0.12;
+
+      // Shoes.
+      addMesh(
+        new THREE.BoxGeometry(0.25, 0.13, 0.38),
+        darkMaterial,
+        side * 0.15,
+        0.07,
+        0.07
+      );
+    }
+
+    if (isOfficer) {
+      // Police cap.
+      addMesh(
+        new THREE.CylinderGeometry(0.25, 0.27, 0.12, 10),
+        darkMaterial,
+        0,
+        1.96,
+        0
+      );
+
+      addMesh(
+        new THREE.CylinderGeometry(0.20, 0.24, 0.20, 10),
+        shirtMaterial,
+        0,
+        2.08,
+        0
+      );
+
+      // Cap badge.
+      addMesh(
+        new THREE.SphereGeometry(0.055, 8, 6),
+        goldMaterial,
+        0,
+        2.08,
+        0.23
+      );
+
+      // Chest badge.
+      addMesh(
+        new THREE.BoxGeometry(0.12, 0.15, 0.035),
+        goldMaterial,
+        -0.16,
+        1.22,
+        0.31
+      );
+
+      // Police belt.
+      addMesh(
+        new THREE.BoxGeometry(0.53, 0.09, 0.36),
+        darkMaterial,
+        0,
+        0.76,
+        0
+      );
+
+      // Belt buckle.
+      addMesh(
+        new THREE.BoxGeometry(0.10, 0.09, 0.04),
+        goldMaterial,
+        0,
+        0.76,
+        0.20
+      );
+    } else {
+      // Vendor shoulder bag.
+      addMesh(
+        new THREE.BoxGeometry(0.30, 0.36, 0.22),
+        new THREE.MeshStandardMaterial({
+          color: '#9b6840',
+          roughness: 0.95
+        }),
+        -0.43,
+        0.88,
+        -0.10
+      );
+
+      // Bag flap.
+      addMesh(
+        new THREE.BoxGeometry(0.31, 0.12, 0.035),
+        goldMaterial,
+        -0.43,
+        1.02,
+        0.015
+      );
+    }
+
+    this.playerMarker.visible = true;
   }
 
   start(role) {
@@ -132,8 +299,10 @@ export class Game {
     this.paused = false;
 
     this.player.enabled = true;
-
     this.player.position.set(0, 0, 7);
+
+    // Switch the player model.
+    this.setPlayerCharacter(role);
 
     this.police.stopChase();
     this.police.group.visible = role === 'vendor';
