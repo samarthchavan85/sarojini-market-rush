@@ -71,14 +71,91 @@ export class PoliceOfficer {
     this.group.position.set(0, 0, -15);
     this.scene.add(this.group);
 
-    this.speed = 1.1;
+    // Movement
+    this.patrolSpeed = 1.1;
+    this.chaseSpeed = 4.2;
     this.direction = 1;
     this.patrolLimit = 25;
+
+    // Detection
+    this.detectionRange = 12;
+    this.escapeRange = 23;
+    this.catchRange = 1.5;
+
+    // State
+    this.isChasing = false;
+    this.target = null;
     this.inspectionCooldown = 0;
+    this.lastInspection = false;
   }
 
-  update(dt) {
-    this.group.position.z += this.direction * this.speed * dt;
+  update(dt, targetPosition = null) {
+    this.inspectionCooldown = Math.max(
+      0,
+      this.inspectionCooldown - dt
+    );
+
+    if (targetPosition) {
+      const distance = this.group.position.distanceTo(targetPosition);
+
+      if (!this.isChasing && distance < this.detectionRange) {
+        this.startChase(targetPosition);
+      }
+
+      if (this.isChasing) {
+        if (distance <= this.catchRange) {
+          return 'caught';
+        }
+
+        if (distance > this.escapeRange) {
+          this.stopChase();
+          return 'escaped';
+        }
+
+        this.moveTowards(targetPosition, this.chaseSpeed, dt);
+        return 'chasing';
+      }
+    } else if (this.isChasing) {
+      this.stopChase();
+    }
+
+    this.patrol(dt);
+    return 'patrolling';
+  }
+
+  startChase(targetPosition) {
+    this.isChasing = true;
+    this.target = targetPosition;
+  }
+
+  stopChase() {
+    this.isChasing = false;
+    this.target = null;
+  }
+
+  moveTowards(targetPosition, speed, dt) {
+    const direction = new THREE.Vector3()
+      .subVectors(targetPosition, this.group.position);
+
+    direction.y = 0;
+
+    if (direction.lengthSq() < 0.001) return;
+
+    direction.normalize();
+
+    this.group.position.addScaledVector(
+      direction,
+      speed * dt
+    );
+
+    this.group.rotation.y = Math.atan2(
+      direction.x,
+      direction.z
+    );
+  }
+
+  patrol(dt) {
+    this.group.position.z += this.direction * this.patrolSpeed * dt;
 
     if (this.group.position.z > this.patrolLimit) {
       this.direction = -1;
@@ -89,19 +166,15 @@ export class PoliceOfficer {
     }
 
     this.group.rotation.y = this.direction > 0 ? Math.PI : 0;
-
-    this.inspectionCooldown = Math.max(
-      0,
-      this.inspectionCooldown - dt
-    );
   }
 
   inspectStall() {
     if (this.inspectionCooldown > 0) return false;
 
     this.inspectionCooldown = 5;
+    this.lastInspection = this.gameState.issueFine();
 
-    return this.gameState.issueFine();
+    return this.lastInspection;
   }
 
   dispose() {
