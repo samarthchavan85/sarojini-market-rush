@@ -2,6 +2,7 @@
 export class UI {
   constructor() {
     this.el = id => document.getElementById(id);
+    this.chaseTimer = null;
   }
 
   show(id) {
@@ -21,6 +22,7 @@ export class UI {
     this.el('role-label').textContent =
       role === 'vendor' ? 'VENDOR SHIFT' : 'POLICE OFFICER';
 
+    this.setChaseAlert('hide');
     this.updateMoney(state.money);
     this.updateObjective(state.objective);
   }
@@ -44,6 +46,41 @@ export class UI {
       () => el.classList.add('hidden'),
       2400
     );
+  }
+
+  setChaseAlert(status, message = '') {
+    const alert = this.el('chase-alert');
+    const text = this.el('chase-alert-text');
+
+    if (!alert || !text) return;
+
+    clearTimeout(this.chaseTimer);
+
+    if (status === 'hide') {
+      alert.classList.add('hidden');
+      alert.classList.remove('escaped', 'caught');
+      return;
+    }
+
+    if (status === 'active') {
+      text.textContent = message || 'POLICE CHASE ACTIVE';
+      alert.classList.remove('hidden', 'escaped', 'caught');
+      return;
+    }
+
+    if (status === 'escaped') {
+      text.textContent = message || 'YOU ESCAPED!';
+      alert.classList.remove('hidden', 'caught');
+      alert.classList.add('escaped');
+    } else if (status === 'caught') {
+      text.textContent = message || 'CAUGHT!';
+      alert.classList.remove('hidden', 'escaped');
+      alert.classList.add('caught');
+    }
+
+    this.chaseTimer = setTimeout(() => {
+      alert.classList.add('hidden');
+    }, 2500);
   }
 
   updateMoney(value) {
