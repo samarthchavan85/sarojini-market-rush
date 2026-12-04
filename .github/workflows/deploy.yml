@@ -33,7 +33,7 @@ jobs:
       - name: Build project
         run: npm run build
         env:
-          BASE_PATH: /sarojini-market-rush/
+          GITHUB_PAGES: 'true'
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
