@@ -12,6 +12,17 @@ export class Game {
     this.canvas = canvas;
     this.ui = ui;
 
+    this.running = false;
+    this.paused = false;
+    this.nearby = null;
+    this.elapsed = 0;
+    this.lastToast = 0;
+    this.licenseChoice = false;
+    this.policeCatches = 0;
+    this.chaseActive = false;
+    this.officerAlertActive = false;
+    this.disposed = false;
+
     this.state = new GameState();
     this.state.load();
 
@@ -21,13 +32,39 @@ export class Game {
 
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 120);
 
-    this.renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: false,
-      powerPreference: 'low-power'
-    });
+    // Initialise WebGL safely.
+    try {
+      const context =
+        canvas.getContext('webgl2', {
+          antialias: false,
+          powerPreference: 'low-power'
+        }) ||
+        canvas.getContext('webgl', {
+          antialias: false,
+          powerPreference: 'low-power'
+        });
 
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
+      if (!context) {
+        throw new Error('WebGL is unavailable in this browser.');
+      }
+
+      this.renderer = new THREE.WebGLRenderer({
+        canvas,
+        context,
+        antialias: false,
+        powerPreference: 'low-power'
+      });
+    } catch (error) {
+      console.error('Sarojini Market Rush WebGL initialisation failed:', error);
+      throw new Error(
+        `Unable to initialise the 3D market: ${error.message}`
+      );
+    }
+
+    this.renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, 1.35)
+    );
+
     this.renderer.shadowMap.enabled = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -63,20 +100,14 @@ export class Game {
       vendor.stall.visible = false;
     }
 
-    this.licenseChoice = false;
-    this.policeCatches = 0;
-
     this.clock = new THREE.Clock();
-    this.elapsed = 0;
-    this.running = false;
-    this.paused = false;
-    this.nearby = null;
-    this.lastToast = 0;
 
     this.addPlayerMarker();
 
     this.resize();
-    window.addEventListener('resize', () => this.resize());
+
+    this.handleResize = () => this.resize();
+    window.addEventListener('resize', this.handleResize);
 
     this.handleLicenseKey = (event) => {
       if (
@@ -162,40 +193,29 @@ export class Game {
       return mesh;
     };
 
-    // Torso.
     addMesh(
       new THREE.CapsuleGeometry(0.34, 0.55, 3, 7),
       shirtMaterial,
-      0,
-      1.05,
-      0
+      0, 1.05, 0
     );
 
-    // Head.
     addMesh(
       new THREE.SphereGeometry(0.25, 10, 8),
       skinMaterial,
-      0,
-      1.72,
-      0
+      0, 1.72, 0
     );
 
-    // Arms, legs and shoes.
     for (const side of [-1, 1]) {
       addMesh(
         new THREE.BoxGeometry(0.22, 0.62, 0.25),
         pantsMaterial,
-        side * 0.15,
-        0.35,
-        0
+        side * 0.15, 0.35, 0
       );
 
       const arm = addMesh(
         new THREE.CapsuleGeometry(0.105, 0.48, 3, 6),
         shirtMaterial,
-        side * 0.42,
-        1.04,
-        0
+        side * 0.42, 1.04, 0
       );
 
       arm.rotation.z = side * -0.12;
@@ -203,83 +223,62 @@ export class Game {
       addMesh(
         new THREE.BoxGeometry(0.25, 0.13, 0.38),
         darkMaterial,
-        side * 0.15,
-        0.07,
-        0.07
+        side * 0.15, 0.07, 0.07
       );
     }
 
     if (isOfficer) {
-      // Police cap.
       addMesh(
         new THREE.CylinderGeometry(0.25, 0.27, 0.12, 10),
         darkMaterial,
-        0,
-        1.96,
-        0
+        0, 1.96, 0
       );
 
       addMesh(
         new THREE.CylinderGeometry(0.20, 0.24, 0.20, 10),
         shirtMaterial,
-        0,
-        2.08,
-        0
+        0, 2.08, 0
       );
 
-      // Cap badge.
       addMesh(
         new THREE.SphereGeometry(0.055, 8, 6),
         goldMaterial,
-        0,
-        2.08,
-        0.23
+        0, 2.08, 0.23
       );
 
-      // Chest badge.
       addMesh(
         new THREE.BoxGeometry(0.12, 0.15, 0.035),
         goldMaterial,
-        -0.16,
-        1.22,
-        0.31
+        -0.16, 1.22, 0.31
       );
 
-      // Police belt.
       addMesh(
         new THREE.BoxGeometry(0.53, 0.09, 0.36),
         darkMaterial,
-        0,
-        0.76,
-        0
+        0, 0.76, 0
       );
 
       addMesh(
         new THREE.BoxGeometry(0.10, 0.09, 0.04),
         goldMaterial,
-        0,
-        0.76,
-        0.20
+        0, 0.76, 0.20
       );
     } else {
-      // Vendor shoulder bag.
+      const bagMaterial = new THREE.MeshStandardMaterial({
+        color: '#9b6840',
+        roughness: 0.95
+      });
+
       addMesh(
         new THREE.BoxGeometry(0.30, 0.36, 0.22),
-        new THREE.MeshStandardMaterial({
-          color: '#9b6840',
-          roughness: 0.95
-        }),
-        -0.43,
-        0.88,
-        -0.10
+        bagMaterial,
+        -0.43, 0.88, -0.10
       );
 
       addMesh(
         new THREE.BoxGeometry(0.31, 0.12, 0.035),
         goldMaterial,
-        -0.43,
-        1.02,
-        0.015
+        -0.43, 1.02, 0.015
       );
     }
 
@@ -296,8 +295,14 @@ export class Game {
 
     this.setPlayerCharacter(role);
 
-    // Reset the chase alert when starting a new session.
-    this.ui.setChaseAlert('hide');
+    this.chaseActive = false;
+    this.officerAlertActive = false;
+    this.policeCatches = 0;
+    this.licenseChoice = false;
+
+    if (this.ui.setChaseAlert) {
+      this.ui.setChaseAlert('hide');
+    }
 
     this.police.stopChase();
     this.police.group.visible = role === 'vendor';
@@ -307,27 +312,26 @@ export class Game {
       vendor.stall.visible = role === 'officer' && !vendor.isCaught;
     }
 
-    this.licenseChoice = false;
-    this.policeCatches = 0;
-
     this.state.objective = role === 'vendor'
       ? 'Find your street stall and start selling'
       : 'Patrol the market and inspect unlicensed vendors';
 
     this.ui.showHUD(role, this.state);
 
-    if (role === 'vendor') {
-      this.ui.toast('Find your stall. Press L to choose its licence.');
-    } else {
-      this.ui.toast('Police duty started. Find unlicensed vendors!');
-    }
+    this.ui.toast(
+      role === 'vendor'
+        ? 'Find your stall. Press L to choose its licence.'
+        : 'Police duty started. Find unlicensed vendors!'
+    );
   }
 
   pause(value = true) {
     this.paused = value;
     this.player.enabled = !value && this.running;
 
-    if (value) this.player.dispose();
+    if (value) {
+      this.player.dispose();
+    }
 
     this.ui.showPause(value);
   }
@@ -388,22 +392,37 @@ export class Game {
       activeUnlicensedStall ? playerPosition : null
     );
 
-    if (result === 'chasing') {
+    if (result === 'chasing' && !this.chaseActive) {
+      this.chaseActive = true;
+
       this.state.objective = 'POLICE CHASE! Run and escape!';
-      this.ui.setChaseAlert('active', 'POLICE CHASE ACTIVE');
+
+      if (this.ui.setChaseAlert) {
+        this.ui.setChaseAlert('active', 'POLICE CHASE ACTIVE');
+      }
+
       this.showChaseToast('POLICE ALERT! They are chasing you!');
     }
 
-    if (result === 'escaped') {
+    if (result === 'escaped' && this.chaseActive) {
+      this.chaseActive = false;
+
       this.state.objective = 'You escaped the police! Your stall is still open.';
-      this.ui.setChaseAlert('escaped', 'YOU ESCAPED!');
+
+      if (this.ui.setChaseAlert) {
+        this.ui.setChaseAlert('escaped', 'YOU ESCAPED!');
+      }
+
       this.ui.toast('YOU ESCAPED! The officer returned to patrol.');
     }
 
     if (result === 'caught') {
+      this.chaseActive = false;
       this.police.stopChase();
 
-      this.ui.setChaseAlert('caught', 'CAUGHT! STALL INSPECTED');
+      if (this.ui.setChaseAlert) {
+        this.ui.setChaseAlert('caught', 'CAUGHT! STALL INSPECTED');
+      }
 
       if (this.police.inspectStall()) {
         this.market.closePlayerStall();
@@ -420,15 +439,25 @@ export class Game {
 
       this.state.objective = 'Police inspection complete. Your stall was closed.';
     }
+
+    if (!activeUnlicensedStall && result !== 'caught') {
+      this.chaseActive = false;
+    }
   }
 
   updateOfficerMode(dt, playerPosition) {
+    let anyVendorFleeing = false;
+
     for (const vendor of this.vendors) {
       if (vendor.isCaught) continue;
 
       const wasFleeing = vendor.isFleeing;
 
       vendor.update(dt, playerPosition, this.elapsed);
+
+      if (vendor.isFleeing) {
+        anyVendorFleeing = true;
+      }
 
       if (vendor.isCaught) {
         vendor.group.visible = false;
@@ -439,12 +468,21 @@ export class Game {
         this.state.objective =
           `Inspection complete! ${this.policeCatches} vendor(s) caught`;
 
-        this.ui.setChaseAlert('caught', 'VENDOR CAUGHT!');
+        this.ui.setChaseAlert?.('caught', 'VENDOR CAUGHT!');
         this.ui.toast('VENDOR CAUGHT! Inspection successful.');
       } else if (!wasFleeing && vendor.isFleeing) {
-        this.ui.setChaseAlert('active', 'UNLICENSED VENDOR FLEEING!');
+        this.ui.setChaseAlert?.('active', 'UNLICENSED VENDOR FLEEING!');
         this.ui.toast('Unlicensed vendor spotted! Catch them!');
       }
+    }
+
+    if (!anyVendorFleeing && this.officerAlertActive) {
+      this.officerAlertActive = false;
+      this.ui.setChaseAlert?.('hide');
+    }
+
+    if (anyVendorFleeing) {
+      this.officerAlertActive = true;
     }
   }
 
@@ -479,7 +517,7 @@ export class Game {
 
     if (this.state.role === 'vendor') {
       this.updateVendorMode(dt, p);
-    } else {
+    } else if (this.state.role === 'officer') {
       this.updateOfficerMode(dt, p);
     }
 
@@ -522,6 +560,8 @@ export class Game {
   }
 
   animate() {
+    if (this.disposed) return;
+
     this.frame = requestAnimationFrame(this.animate);
 
     const dt = Math.min(this.clock.getDelta(), 0.04);
@@ -534,32 +574,42 @@ export class Game {
   }
 
   resize() {
-    const w = this.canvas.clientWidth || innerWidth;
-    const h = this.canvas.clientHeight || innerHeight;
+    if (!this.renderer || !this.camera || this.disposed) return;
+
+    const w = this.canvas.clientWidth || window.innerWidth;
+    const h = this.canvas.clientHeight || window.innerHeight;
 
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
 
-    this.renderer.setSize(w, h, false);
-
     this.renderer.setPixelRatio(
       Math.min(
-        devicePixelRatio,
-        matchMedia('(max-width: 700px)').matches ? 1 : 1.35
+        window.devicePixelRatio || 1,
+        window.matchMedia('(max-width: 700px)').matches ? 1 : 1.35
       )
     );
+
+    this.renderer.setSize(w, h, false);
   }
 
   destroy() {
+    if (this.disposed) return;
+
+    this.disposed = true;
     cancelAnimationFrame(this.frame);
 
     window.removeEventListener('keydown', this.handleLicenseKey);
+    window.removeEventListener('resize', this.handleResize);
 
     this.player.dispose();
     this.police.dispose();
 
     for (const vendor of this.vendors) {
       vendor.dispose();
+    }
+
+    for (const shopper of this.shoppers) {
+      shopper.dispose?.();
     }
 
     this.renderer.dispose();
