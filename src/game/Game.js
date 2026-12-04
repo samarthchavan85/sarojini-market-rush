@@ -101,7 +101,6 @@ export class Game {
     this.frame = requestAnimationFrame(this.animate);
   }
 
-  // Create the player character container.
   addPlayerMarker() {
     this.playerMarker = new THREE.Group();
     this.scene.add(this.playerMarker);
@@ -109,9 +108,7 @@ export class Game {
     this.setPlayerCharacter('vendor');
   }
 
-  // Change the visible character according to the selected role.
   setPlayerCharacter(role) {
-    // Remove and dispose of the previous character.
     while (this.playerMarker.children.length > 0) {
       const child = this.playerMarker.children[0];
 
@@ -183,7 +180,7 @@ export class Game {
       0
     );
 
-    // Legs.
+    // Arms, legs and shoes.
     for (const side of [-1, 1]) {
       addMesh(
         new THREE.BoxGeometry(0.22, 0.62, 0.25),
@@ -193,7 +190,6 @@ export class Game {
         0
       );
 
-      // Arms.
       const arm = addMesh(
         new THREE.CapsuleGeometry(0.105, 0.48, 3, 6),
         shirtMaterial,
@@ -204,7 +200,6 @@ export class Game {
 
       arm.rotation.z = side * -0.12;
 
-      // Shoes.
       addMesh(
         new THREE.BoxGeometry(0.25, 0.13, 0.38),
         darkMaterial,
@@ -259,7 +254,6 @@ export class Game {
         0
       );
 
-      // Belt buckle.
       addMesh(
         new THREE.BoxGeometry(0.10, 0.09, 0.04),
         goldMaterial,
@@ -280,7 +274,6 @@ export class Game {
         -0.10
       );
 
-      // Bag flap.
       addMesh(
         new THREE.BoxGeometry(0.31, 0.12, 0.035),
         goldMaterial,
@@ -301,8 +294,10 @@ export class Game {
     this.player.enabled = true;
     this.player.position.set(0, 0, 7);
 
-    // Switch the player model.
     this.setPlayerCharacter(role);
+
+    // Reset the chase alert when starting a new session.
+    this.ui.setChaseAlert('hide');
 
     this.police.stopChase();
     this.police.group.visible = role === 'vendor';
@@ -395,16 +390,20 @@ export class Game {
 
     if (result === 'chasing') {
       this.state.objective = 'POLICE CHASE! Run and escape!';
+      this.ui.setChaseAlert('active', 'POLICE CHASE ACTIVE');
       this.showChaseToast('POLICE ALERT! They are chasing you!');
     }
 
     if (result === 'escaped') {
       this.state.objective = 'You escaped the police! Your stall is still open.';
+      this.ui.setChaseAlert('escaped', 'YOU ESCAPED!');
       this.ui.toast('YOU ESCAPED! The officer returned to patrol.');
     }
 
     if (result === 'caught') {
       this.police.stopChase();
+
+      this.ui.setChaseAlert('caught', 'CAUGHT! STALL INSPECTED');
 
       if (this.police.inspectStall()) {
         this.market.closePlayerStall();
@@ -440,8 +439,10 @@ export class Game {
         this.state.objective =
           `Inspection complete! ${this.policeCatches} vendor(s) caught`;
 
+        this.ui.setChaseAlert('caught', 'VENDOR CAUGHT!');
         this.ui.toast('VENDOR CAUGHT! Inspection successful.');
       } else if (!wasFleeing && vendor.isFleeing) {
+        this.ui.setChaseAlert('active', 'UNLICENSED VENDOR FLEEING!');
         this.ui.toast('Unlicensed vendor spotted! Catch them!');
       }
     }
