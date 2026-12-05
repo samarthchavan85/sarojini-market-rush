@@ -1,6 +1,8 @@
 
 import * as THREE from 'three';
 
+const WORLD_LIMIT = 68;
+
 export class PoliceOfficer {
   constructor(scene, gameState) {
     this.scene = scene;
@@ -75,7 +77,7 @@ export class PoliceOfficer {
     this.patrolSpeed = 1.1;
     this.chaseSpeed = 4.2;
     this.direction = 1;
-    this.patrolLimit = 25;
+    this.patrolLimit = 65;
 
     // Detection
     this.detectionRange = 12;
@@ -148,6 +150,19 @@ export class PoliceOfficer {
       speed * dt
     );
 
+    // Keep police within the expanded market.
+    this.group.position.x = THREE.MathUtils.clamp(
+      this.group.position.x,
+      -WORLD_LIMIT,
+      WORLD_LIMIT
+    );
+
+    this.group.position.z = THREE.MathUtils.clamp(
+      this.group.position.z,
+      -WORLD_LIMIT,
+      WORLD_LIMIT
+    );
+
     this.group.rotation.y = Math.atan2(
       direction.x,
       direction.z
@@ -157,11 +172,13 @@ export class PoliceOfficer {
   patrol(dt) {
     this.group.position.z += this.direction * this.patrolSpeed * dt;
 
-    if (this.group.position.z > this.patrolLimit) {
+    if (this.group.position.z >= this.patrolLimit) {
+      this.group.position.z = this.patrolLimit;
       this.direction = -1;
     }
 
-    if (this.group.position.z < -this.patrolLimit) {
+    if (this.group.position.z <= -this.patrolLimit) {
+      this.group.position.z = -this.patrolLimit;
       this.direction = 1;
     }
 
