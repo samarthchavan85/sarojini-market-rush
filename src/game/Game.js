@@ -28,19 +28,10 @@ export class Game {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#b9d0cf');
-
-    // Extended fog for the expanded market.
     this.scene.fog = new THREE.Fog('#b9d0cf', 85, 190);
 
-    // Increased camera distance for distant market zones.
-    this.camera = new THREE.PerspectiveCamera(
-      62,
-      1,
-      0.1,
-      220
-    );
+    this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 220);
 
-    // Initialise WebGL safely.
     try {
       const context =
         canvas.getContext('webgl2', {
@@ -94,7 +85,6 @@ export class Game {
     this.camera.position.set(0, 5.5, 14);
     this.camera.lookAt(0, 1, 0);
 
-    // Increased shopper population for the expanded market.
     this.shoppers = Array.from(
       { length: 24 },
       (_, i) => new Shopper(this.scene, i)
@@ -116,7 +106,6 @@ export class Game {
     this.clock = new THREE.Clock();
 
     this.addPlayerMarker();
-
     this.resize();
 
     this.handleResize = () => this.resize();
@@ -127,7 +116,8 @@ export class Game {
         event.code !== 'KeyL' ||
         !this.running ||
         this.paused ||
-        this.state.role !== 'vendor'
+        this.state.role !== 'vendor' ||
+        this.market.placementActive
       ) return;
 
       this.licenseChoice = !this.licenseChoice;
@@ -139,7 +129,45 @@ export class Game {
       );
     };
 
+    this.handlePlacementKey = (event) => {
+      if (!this.running || this.paused) return;
+
+      if (event.code === 'KeyP') {
+        event.preventDefault();
+        if (event.repeat) return;
+
+        this.beginStallPlacement();
+        return;
+      }
+
+      if (!this.market.placementActive) return;
+
+      if (
+        event.code === 'KeyR' ||
+        event.code === 'KeyE' ||
+        event.code === 'Escape'
+      ) {
+        event.preventDefault();
+      }
+
+      if (event.repeat) return;
+
+      if (event.code === 'KeyR') {
+        this.market.rotatePlayerStallPreview();
+        this.ui.toast('STALL ROTATED');
+      }
+
+      if (event.code === 'KeyE') {
+        this.confirmStallPlacement();
+      }
+
+      if (event.code === 'Escape') {
+        this.cancelStallPlacement();
+      }
+    };
+
     window.addEventListener('keydown', this.handleLicenseKey);
+    window.addEventListener('keydown', this.handlePlacementKey);
 
     this.animate = this.animate.bind(this);
     this.frame = requestAnimationFrame(this.animate);
@@ -298,7 +326,77 @@ export class Game {
     this.playerMarker.visible = true;
   }
 
+  // Begin placing the player's street stall.
+  beginStallPlacement() {
+    if (this.state.role !== 'vendor') {
+      this.ui.toast('Only vendors can place a street stall.');
+      return;
+    }
+
+    if (this.state.stall.isOpen) {
+      this.ui.toast('Close your stall before moving it.');
+      return;
+    }
+
+    if (this.market.placementActive) {
+      this.ui.toast('Your stall is already being positioned.');
+      return;
+    }
+
+    const started = this.market.beginPlayerStallPlacement(
+      this.player.position.x,
+      this.player.position.z
+    );
+
+    if (!started) {
+      this.ui.toast('Your stall has already been placed.');
+      return;
+    }
+
+    this.nearby = null;
+    this.ui.showInteraction(false);
+    this.ui.toast('Move with WASD. R rotates. E confirms. ESC cancels.');
+  }
+
+  // Confirm the current preview location.
+  confirmStallPlacement() {
+    if (!this.market.placementActive) return;
+
+    const position = this.market.playerStall.position;
+
+    const valid = this.market.confirmPlayerStallPlacement(
+      this.licenseChoice
+    );
+
+    if (!valid) {
+      this.ui.toast(
+        'INVALID LOCATION! Move away from buildings and existing stalls.'
+      );
+      return;
+    }
+
+    this.state.stall.isLicensed = this.licenseChoice;
+    this.state.objective = 'Stall placed! Approach it to open and start selling.';
+    this.state.save();
+
+    this.ui.updateObjective(this.state.objective);
+    this.ui.toast(
+      `STALL PLACED! ${this.licenseChoice ? 'Licensed' : 'Unlicensed'} stall ready.`
+    );
+  }
+
+  cancelStallPlacement() {
+    if (!this.market.placementActive) return;
+
+    this.market.cancelPlayerStallPlacement();
+    this.ui.toast('Stall placement cancelled.');
+  }
+
   start(role) {
+    if (this.market.placementActive) {
+      this.market.cancelPlayerStallPlacement();
+    }
+
     this.state.role = role;
     this.running = true;
     this.paused = false;
@@ -326,14 +424,14 @@ export class Game {
     }
 
     this.state.objective = role === 'vendor'
-      ? 'Find your street stall and start selling'
+      ? 'Find a location for your street stall'
       : 'Patrol the market and inspect unlicensed vendors';
 
     this.ui.showHUD(role, this.state);
 
     this.ui.toast(
       role === 'vendor'
-        ? 'Find your stall. Press L to choose its licence.'
+        ? 'Press P to place your street stall. Press L to choose its licence.'
         : 'Police duty started. Find unlicensed vendors!'
     );
   }
@@ -350,6 +448,12 @@ export class Game {
   }
 
   interact() {
+    // Allow touch interaction buttons to confirm placement too.
+    if (this.market.placementActive) {
+      this.confirmStallPlacement();
+      return;
+    }
+
     if (this.state.role === 'vendor') {
       if (this.nearby === 'playerStall') {
         if (this.state.stall.isOpen) {
@@ -465,7 +569,6 @@ export class Game {
       if (vendor.isCaught) continue;
 
       const wasFleeing = vendor.isFleeing;
-
       vendor.update(dt, playerPosition, this.elapsed);
 
       if (vendor.isFleeing) {
@@ -518,6 +621,11 @@ export class Game {
     this.playerMarker.position.copy(p);
     this.playerMarker.rotation.y = this.player.yaw;
 
+    // Keep the placement preview at the player's current position.
+    if (this.market.placementActive) {
+      this.market.movePlayerStallPreview(p.x, p.z);
+    }
+
     for (const shopper of this.shoppers) {
       shopper.update(dt, this.elapsed);
     }
@@ -536,37 +644,43 @@ export class Game {
 
     this.nearby = null;
 
-    if (this.state.role === 'vendor') {
-      const playerStall = this.market.playerStall;
+    // Normal interactions are disabled while positioning the stall.
+    if (!this.market.placementActive) {
+      if (this.state.role === 'vendor') {
+        const playerStall = this.market.playerStall;
 
-      if (
-        playerStall &&
-        p.distanceTo(playerStall.position) < 4
-      ) {
-        this.nearby = 'playerStall';
-      }
-    } else {
-      for (const vendor of this.vendors) {
         if (
-          !vendor.isCaught &&
-          p.distanceTo(vendor.group.position) < 2.5
+          playerStall &&
+          p.distanceTo(playerStall.position) < 4
         ) {
-          this.nearby = 'vendor';
-          break;
+          this.nearby = 'playerStall';
+        }
+      } else {
+        for (const vendor of this.vendors) {
+          if (
+            !vendor.isCaught &&
+            p.distanceTo(vendor.group.position) < 2.5
+          ) {
+            this.nearby = 'vendor';
+            break;
+          }
+        }
+      }
+
+      if (!this.nearby) {
+        for (const shopper of this.shoppers) {
+          if (p.distanceTo(shopper.group.position) < 2.1) {
+            this.nearby = 'shopper';
+            break;
+          }
         }
       }
     }
 
-    if (!this.nearby) {
-      for (const shopper of this.shoppers) {
-        if (p.distanceTo(shopper.group.position) < 2.1) {
-          this.nearby = 'shopper';
-          break;
-        }
-      }
-    }
+    this.ui.showInteraction(
+      !this.market.placementActive && !!this.nearby
+    );
 
-    this.ui.showInteraction(!!this.nearby);
     this.ui.updateClock(this.state.time);
     this.ui.updateMoney(this.state.money);
     this.ui.updateObjective(this.state.objective);
@@ -612,6 +726,7 @@ export class Game {
     cancelAnimationFrame(this.frame);
 
     window.removeEventListener('keydown', this.handleLicenseKey);
+    window.removeEventListener('keydown', this.handlePlacementKey);
     window.removeEventListener('resize', this.handleResize);
 
     this.player.dispose();
