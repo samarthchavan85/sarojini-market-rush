@@ -9,6 +9,16 @@ const colours = [
   '#4f9275'
 ];
 
+// Vendor positions distributed across the expanded market.
+const VENDOR_POSITIONS = [
+  [-30, -40],
+  [30, -40],
+  [-30, 40],
+  [30, 40]
+];
+
+const WORLD_LIMIT = 68;
+
 export class VendorNPC {
   constructor(scene, index = 0, licensed = false) {
     this.scene = scene;
@@ -19,6 +29,7 @@ export class VendorNPC {
 
     this.isFleeing = false;
     this.isCaught = false;
+
     this.detectionRange = 10;
     this.escapeRange = 19;
     this.catchRange = 1.5;
@@ -34,8 +45,11 @@ export class VendorNPC {
 
     this.phase = Math.random() * Math.PI * 2;
 
-    const startX = (index % 4) * 3 - 4.5;
-    const startZ = -12 + Math.floor(index / 4) * 12;
+    const position =
+      VENDOR_POSITIONS[index % VENDOR_POSITIONS.length];
+
+    const startX = position[0];
+    const startZ = position[1];
 
     this.group.position.set(startX, 0, startZ);
     this.stall.position.set(startX, 0, startZ + 1.8);
@@ -183,14 +197,14 @@ export class VendorNPC {
 
       this.group.position.x = THREE.MathUtils.clamp(
         this.group.position.x,
-        -8,
-        8
+        -WORLD_LIMIT,
+        WORLD_LIMIT
       );
 
       this.group.position.z = THREE.MathUtils.clamp(
         this.group.position.z,
-        -28,
-        28
+        -WORLD_LIMIT,
+        WORLD_LIMIT
       );
 
       this.group.rotation.y = Math.atan2(
