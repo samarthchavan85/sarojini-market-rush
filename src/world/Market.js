@@ -1,8 +1,18 @@
 
 import * as THREE from 'three';
 
-const mat = (color, roughness = 0.9) =>
-  new THREE.MeshStandardMaterial({ color, roughness });
+const materials = {};
+
+function mat(color, roughness = 0.9) {
+  const key = `${color}-${roughness}`;
+  if (!materials[key]) {
+    materials[key] = new THREE.MeshStandardMaterial({
+      color,
+      roughness
+    });
+  }
+  return materials[key];
+}
 
 function box(parent, x, y, z, sx, sy, sz, material, cast = true) {
   const mesh = new THREE.Mesh(
@@ -57,23 +67,31 @@ function createStall(scene, x, z, palette, label) {
 
   const wood = mat('#9a6440');
   const dark = mat('#573b2b');
-  const cloths = palette.map(mat);
 
   box(g, 0, 0.65, 0, 3.4, 1.3, 1.6, wood);
   box(g, 0, 1.36, 0, 3.55, 0.12, 1.72, mat('#d7b58a'));
 
   for (let i = 0; i < 8; i++) {
-    const c = new THREE.Mesh(
+    const cloth = new THREE.Mesh(
       new THREE.BoxGeometry(0.32, 0.9, 0.06),
-      cloths[i % cloths.length]
+      mat(palette[i % palette.length])
     );
 
-    c.position.set(-1.25 + i * 0.36, 2.02, -0.25);
-    c.rotation.z = i % 2 ? 0.06 : -0.06;
-    g.add(c);
+    cloth.position.set(-1.25 + i * 0.36, 2.02, -0.25);
+    cloth.rotation.z = i % 2 ? 0.06 : -0.06;
+    g.add(cloth);
 
-    box(g, -1.25 + i * 0.36, 2.52, -0.25,
-      0.035, 0.1, 0.035, dark, false);
+    box(
+      g,
+      -1.25 + i * 0.36,
+      2.52,
+      -0.25,
+      0.035,
+      0.1,
+      0.035,
+      dark,
+      false
+    );
   }
 
   box(g, 0, 2.72, 0, 3.9, 0.12, 2.15, mat(palette[0]));
@@ -82,6 +100,60 @@ function createStall(scene, x, z, palette, label) {
   makeSign(g, label, '#333d34', 0, 3.25, 0.83, 3.4);
 
   return g;
+}
+
+function createBuilding(scene, x, z, color, label, width = 11) {
+  const building = new THREE.Group();
+  building.position.set(x, 0, z);
+  scene.add(building);
+
+  box(
+    building, 0, 3.5, 0,
+    width, 7, 10,
+    mat(color)
+  );
+
+  box(
+    building, 0, 1.65, 5.06,
+    width * 0.48, 3.3, 0.16,
+    mat('#514c43')
+  );
+
+  box(
+    building, 0, 3.45, 5.18,
+    width * 0.62, 0.35, 0.22,
+    mat('#f0d8ae')
+  );
+
+  makeSign(
+    building,
+    label,
+    '#39443b',
+    0,
+    5.7,
+    5.2,
+    Math.min(width * 0.85, 8)
+  );
+
+  return building;
+}
+
+function createTree(scene, x, z) {
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.24, 2.1, 7),
+    mat('#75513a')
+  );
+
+  trunk.position.set(x, 1.05, z);
+  scene.add(trunk);
+
+  const leaves = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(1.35, 0),
+    mat('#54865c')
+  );
+
+  leaves.position.set(x, 2.7, z);
+  scene.add(leaves);
 }
 
 export class Market {
@@ -128,8 +200,9 @@ export class Market {
   }
 
   build() {
+    // Main ground: 160 x 160
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(100, 100),
+      new THREE.PlaneGeometry(160, 160),
       mat('#c8b99a')
     );
 
@@ -138,39 +211,91 @@ export class Market {
     ground.receiveShadow = true;
     this.scene.add(ground);
 
-    const road = new THREE.Mesh(
-      new THREE.PlaneGeometry(12, 70),
+    // Main north-south shopping street
+    const mainRoad = new THREE.Mesh(
+      new THREE.PlaneGeometry(17, 140),
       mat('#77736b')
     );
 
-    road.rotation.x = -Math.PI / 2;
-    road.position.set(0, 0.005, 0);
-    this.scene.add(road);
+    mainRoad.rotation.x = -Math.PI / 2;
+    mainRoad.position.set(0, 0.005, 0);
+    this.scene.add(mainRoad);
 
-    for (let z = -29; z < 31; z += 6) {
-      box(this.scene, 0, 0.018, z,
-        0.12, 0.02, 2.2, mat('#e6d9ad'), false);
+    // East-west shopping street
+    const crossRoad = new THREE.Mesh(
+      new THREE.PlaneGeometry(140, 15),
+      mat('#77736b')
+    );
+
+    crossRoad.rotation.x = -Math.PI / 2;
+    crossRoad.position.set(0, 0.008, 0);
+    this.scene.add(crossRoad);
+
+    // Road markings
+    for (let z = -65; z <= 65; z += 8) {
+      box(
+        this.scene, 0, 0.018, z,
+        0.14, 0.02, 3.2,
+        mat('#e6d9ad'), false
+      );
     }
 
-    const buildingColors = [
-      '#d9a77f', '#e4c18f', '#c68f81', '#9eaf91'
-    ];
+    for (let x = -65; x <= 65; x += 8) {
+      box(
+        this.scene, x, 0.02, 0,
+        3.2, 0.02, 0.14,
+        mat('#e6d9ad'), false
+      );
+    }
 
+    // Market square
+    const square = new THREE.Mesh(
+      new THREE.PlaneGeometry(30, 30),
+      mat('#bbaa8b')
+    );
+
+    square.rotation.x = -Math.PI / 2;
+    square.position.set(0, 0.025, 0);
+    this.scene.add(square);
+
+    // Square border
     for (const side of [-1, 1]) {
-      for (let i = 0; i < 5; i++) {
-        const z = -24 + i * 12;
+      box(
+        this.scene, side * 15, 0.08, 0,
+        0.35, 0.16, 30,
+        mat('#8e8069'), false
+      );
 
-        box(this.scene, side * 10, 3.3, z,
-          7, 6.6, 10, mat(buildingColors[i % buildingColors.length]));
-
-        box(this.scene, side * 10, 1.5, z - 5.05,
-          3.2, 3, 0.18, mat('#514c43'));
-
-        box(this.scene, side * 10, 3.2, z - 5.18,
-          4.1, 0.3, 0.25, mat('#f0d8ae'));
-      }
+      box(
+        this.scene, 0, 0.08, side * 15,
+        30, 0.16, 0.35,
+        mat('#8e8069'), false
+      );
     }
 
+    // Decorative square planters
+    for (const [x, z] of [
+      [-11, -11], [11, -11],
+      [-11, 11], [11, 11]
+    ]) {
+      const planter = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.9, 0.8, 0.65, 8),
+        mat('#a96f55')
+      );
+
+      planter.position.set(x, 0.32, z);
+      this.scene.add(planter);
+
+      const shrub = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.85, 0),
+        mat('#54865c')
+      );
+
+      shrub.position.set(x, 1.15, z);
+      this.scene.add(shrub);
+    }
+
+    // Market zone colours
     const palettes = [
       ['#e85d75', '#f4b942', '#48a9a6'],
       ['#5b70bd', '#e6a6bc', '#e6c95b'],
@@ -178,95 +303,255 @@ export class Market {
       ['#a56ac6', '#e7a94e', '#54a9b7']
     ];
 
-    for (let i = 0; i < 4; i++) {
-      this.stalls.push(
-        createStall(
-          this.scene,
-          -5.5,
-          -17 + i * 11,
-          palettes[i],
-          ['RANG RANGE', 'DENIM DEN', 'HOODIE HUB', 'STYLE STOP'][i]
-        )
-      );
+    // 24 permanent market stalls
+    const stallData = [
+      // Fashion Avenue
+      [-17, -45, 0, 'RANG RANGE'],
+      [-17, -29, 1, 'DENIM DEN'],
+      [-17, -13, 2, 'HOODIE HUB'],
+      [-17,  17, 3, 'STYLE STOP'],
+      [-17,  33, 0, 'THE TEE SHOP'],
+      [-17,  49, 1, 'BLUE JEANS'],
 
+      // Accessories Lane
+      [17, -45, 2, 'COLOUR POP'],
+      [17, -29, 3, 'BARGAIN BOX'],
+      [17, -13, 0, 'ACCESSORY HUB'],
+      [17,  17, 1, 'BAG STREET'],
+      [17,  33, 2, 'THE JEWEL BOX'],
+      [17,  49, 3, 'STYLE CORNER'],
+
+      // Babu Market
+      [-45, -48, 1, 'BABU COLLECTION'],
+      [-45, -32, 2, 'FASHION POINT'],
+      [-45, -16, 3, 'TREND HOUSE'],
+      [-45,  16, 0, 'DAILY DEALS'],
+
+      // Wholesale Zone
+      [45, -48, 2, 'WHOLESALE HUB'],
+      [45, -32, 3, 'BULK BARGAINS'],
+      [45, -16, 0, 'DENIM DEPOT'],
+      [45,  16, 1, 'STOCK HOUSE'],
+
+      // Food Street
+      [-45, 45, 0, 'CHAAT CORNER'],
+      [-29, 45, 1, 'FOOD EXPRESS'],
+      [29, 45, 2, 'SNACK STOP'],
+      [45, 45, 3, 'JUICE JUNCTION']
+    ];
+
+    for (const [x, z, palette, label] of stallData) {
       this.stalls.push(
         createStall(
           this.scene,
-          5.5,
-          -11 + i * 11,
-          palettes[(i + 1) % 4],
-          ['THE TEE SHOP', 'BLUE JEANS', 'COLOUR POP', 'BARGAIN BOX'][i]
+          x,
+          z,
+          palettes[palette],
+          label
         )
       );
     }
 
-    // Decorative bunting
-    for (let z = -24; z <= 24; z += 12) {
-      for (let i = 0; i < 9; i++) {
-        const flag = new THREE.Mesh(
-          new THREE.ConeGeometry(0.22, 0.48, 3),
-          mat(['#ed6b55', '#f2c14e', '#5b9b83'][i % 3])
-        );
+    // Buildings around the market perimeter
+    const buildingColors = [
+      '#d9a77f',
+      '#e4c18f',
+      '#c68f81',
+      '#9eaf91',
+      '#d4b4a0'
+    ];
 
-        flag.rotation.z = Math.PI;
-        flag.position.set(-5 + i * 1.25,
-          5.1 - Math.abs(i - 4) * 0.09, z);
+    const buildings = [
+      [-62, -50, 'BABU MARKET'],
+      [-62, -30, 'FASHION HOUSE'],
+      [-62, -10, 'TREND STORE'],
+      [-62,  30, 'STYLE CENTRE'],
+      [-62,  50, 'MARKET SHOP'],
 
-        this.scene.add(flag);
-      }
-    }
+      [62, -50, 'WHOLESALE'],
+      [62, -30, 'DENIM WORLD'],
+      [62, -10, 'BARGAIN STORE'],
+      [62,  30, 'ACCESSORIES'],
+      [62,  50, 'MARKET SHOP'],
 
-    // Crates, umbrellas and street lamps
-    for (let i = 0; i < 10; i++) {
-      const side = i % 2 ? 1 : -1;
-      const z = -25 + i * 5.4;
+      [-43, -62, 'SHOPPING HUB'],
+      [-22, -62, 'FASHION POINT'],
+      [22, -62, 'DAILY DEALS'],
+      [43, -62, 'STYLE HOUSE'],
 
-      box(this.scene, side * 8.1, 0.38, z,
-        0.9, 0.76, 0.8, mat(i % 2 ? '#b67d4e' : '#688d78'));
+      [-43, 62, 'FOOD CORNER'],
+      [-22, 62, 'SNACK HOUSE'],
+      [22, 62, 'JUICE BAR'],
+      [43, 62, 'FOOD STREET']
+    ];
+
+    buildings.forEach(([x, z, label], i) => {
+      createBuilding(
+        this.scene,
+        x,
+        z,
+        buildingColors[i % buildingColors.length],
+        label,
+        11
+      );
+    });
+
+    // Food Street sign
+    makeSign(
+      this.scene,
+      'FOOD STREET',
+      '#9c513c',
+      0,
+      5,
+      48,
+      7
+    );
+
+    // Babu Market sign
+    makeSign(
+      this.scene,
+      'BABU MARKET',
+      '#465d77',
+      -48,
+      5,
+      -5,
+      7
+    );
+
+    // Wholesale Zone sign
+    makeSign(
+      this.scene,
+      'WHOLESALE ZONE',
+      '#486b54',
+      48,
+      5,
+      -5,
+      8
+    );
+
+    // Fashion Avenue sign
+    makeSign(
+      this.scene,
+      'FASHION AVENUE',
+      '#8c5268',
+      -17,
+      5,
+      -57,
+      8
+    );
+
+    // Street lights and umbrellas
+    for (let i = 0; i < 16; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const z = -58 + Math.floor(i / 2) * 16;
 
       const pole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.06, 0.08, 3.3, 7),
+        new THREE.CylinderGeometry(0.07, 0.09, 4, 7),
         mat('#4d514b')
       );
 
-      pole.position.set(side * 7.7, 1.65, z + 1.8);
+      pole.position.set(side * 9.5, 2, z);
       this.scene.add(pole);
 
-      const umbrella = new THREE.Mesh(
-        new THREE.ConeGeometry(1.5, 0.65, 10),
-        mat(i % 2 ? '#df735f' : '#e6bd59')
+      const lamp = new THREE.Mesh(
+        new THREE.SphereGeometry(0.3, 8, 6),
+        mat('#f3df9c')
       );
 
-      umbrella.position.set(side * 7.7, 3.35, z + 1.8);
-      this.scene.add(umbrella);
+      lamp.position.set(side * 9.5, 4.1, z);
+      this.scene.add(lamp);
     }
 
-    // Benches and planters
-    for (const z of [-20, 0, 20]) {
-      box(this.scene, -7.8, 0.55, z,
-        1.8, 0.18, 0.65, mat('#8b5c3d'));
+    // Trees in open areas
+    for (const [x, z] of [
+      [-53, -53], [-53, 53],
+      [53, -53], [53, 53],
+      [-34, 8], [34, 8],
+      [-34, -8], [34, -8]
+    ]) {
+      createTree(this.scene, x, z);
+    }
 
-      box(this.scene, -8.45, 0.28, z,
-        0.12, 0.55, 0.12, mat('#574536'));
-
-      box(this.scene, -7.15, 0.28, z,
-        0.12, 0.55, 0.12, mat('#574536'));
-
-      const planter = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.55, 0.48, 0.65, 8),
-        mat('#a96f55')
+    // Benches
+    for (const [x, z] of [
+      [-10, -19], [10, -19],
+      [-10, 19], [10, 19]
+    ]) {
+      box(
+        this.scene, x, 0.55, z,
+        2.2, 0.18, 0.65,
+        mat('#8b5c3d')
       );
 
-      planter.position.set(8.1, 0.32, z + 2);
-      this.scene.add(planter);
-
-      const shrub = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(0.75, 0),
-        mat('#54865c')
+      box(
+        this.scene, x - 0.8, 0.28, z,
+        0.12, 0.55, 0.12,
+        mat('#574536')
       );
 
-      shrub.position.set(8.1, 1.1, z + 2);
-      this.scene.add(shrub);
+      box(
+        this.scene, x + 0.8, 0.28, z,
+        0.12, 0.55, 0.12,
+        mat('#574536')
+      );
+    }
+
+    // Entrance landmark
+    box(
+      this.scene, 0, 4.2, -72,
+      22, 0.6, 1,
+      mat('#9a6440')
+    );
+
+    box(
+      this.scene, -10.5, 2, -72,
+      0.7, 4, 1,
+      mat('#9a6440')
+    );
+
+    box(
+      this.scene, 10.5, 2, -72,
+      0.7, 4, 1,
+      mat('#9a6440')
+    );
+
+    makeSign(
+      this.scene,
+      'SAROJINI MARKET',
+      '#39443b',
+      0,
+      5,
+      -71.4,
+      11
+    );
+
+    // Exit landmark
+    makeSign(
+      this.scene,
+      'MARKET EXIT',
+      '#465d77',
+      0,
+      4,
+      72,
+      7
+    );
+
+    // Parking area
+    const parking = new THREE.Mesh(
+      new THREE.PlaneGeometry(25, 14),
+      mat('#99958a')
+    );
+
+    parking.rotation.x = -Math.PI / 2;
+    parking.position.set(45, 0.015, 72);
+    this.scene.add(parking);
+
+    for (let x = 34; x <= 56; x += 5.5) {
+      box(
+        this.scene, x, 0.035, 72,
+        0.08, 0.025, 12,
+        mat('#eee4ce'), false
+      );
     }
   }
 }
