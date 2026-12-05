@@ -23,6 +23,9 @@ export class Game {
     this.officerAlertActive = false;
     this.disposed = false;
 
+    this.placementActive = false;
+    this.placementSpeed = 7;
+
     this.state = new GameState();
     this.state.load();
 
@@ -54,20 +57,11 @@ export class Game {
         powerPreference: 'low-power'
       });
     } catch (error) {
-      console.error(
-        'Sarojini Market Rush WebGL initialisation failed:',
-        error
-      );
-
-      throw new Error(
-        `Unable to initialise the 3D market: ${error.message}`
-      );
+      console.error('Sarojini Market Rush WebGL initialisation failed:', error);
+      throw new Error(`Unable to initialise the 3D market: ${error.message}`);
     }
 
-    this.renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio || 1, 1.35)
-    );
-
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
     this.renderer.shadowMap.enabled = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -117,7 +111,7 @@ export class Game {
         !this.running ||
         this.paused ||
         this.state.role !== 'vendor' ||
-        this.market.placementActive
+        this.placementActive
       ) return;
 
       this.licenseChoice = !this.licenseChoice;
@@ -130,38 +124,44 @@ export class Game {
     };
 
     this.handlePlacementKey = (event) => {
-      if (!this.running || this.paused) return;
+      if (
+        !this.running ||
+        this.paused ||
+        this.state.role !== 'vendor'
+      ) return;
 
-      if (event.code === 'KeyP') {
+      if (event.code === 'KeyP' && !event.repeat) {
         event.preventDefault();
-        if (event.repeat) return;
 
-        this.beginStallPlacement();
+        if (this.placementActive) {
+          this.cancelStallPlacement();
+        } else {
+          this.beginStallPlacement();
+        }
+
         return;
       }
 
-      if (!this.market.placementActive) return;
+      if (!this.placementActive) return;
 
       if (
-        event.code === 'KeyR' ||
-        event.code === 'KeyE' ||
-        event.code === 'Escape'
+        ['KeyW', 'KeyA', 'KeyS', 'KeyD',
+         'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+         'KeyR', 'KeyE', 'Escape'].includes(event.code)
       ) {
         event.preventDefault();
       }
 
-      if (event.repeat) return;
-
-      if (event.code === 'KeyR') {
-        this.market.rotatePlayerStallPreview();
+      if (event.code === 'KeyR' && !event.repeat) {
+        this.market.rotatePlayerStallPreview(Math.PI / 4);
         this.ui.toast('STALL ROTATED');
       }
 
-      if (event.code === 'KeyE') {
+      if (event.code === 'KeyE' && !event.repeat) {
         this.confirmStallPlacement();
       }
 
-      if (event.code === 'Escape') {
+      if (event.code === 'Escape' && !event.repeat) {
         this.cancelStallPlacement();
       }
     };
@@ -176,14 +176,12 @@ export class Game {
   addPlayerMarker() {
     this.playerMarker = new THREE.Group();
     this.scene.add(this.playerMarker);
-
     this.setPlayerCharacter('vendor');
   }
 
   setPlayerCharacter(role) {
     while (this.playerMarker.children.length > 0) {
       const child = this.playerMarker.children[0];
-
       this.playerMarker.remove(child);
 
       child.traverse((object) => {
@@ -236,73 +234,62 @@ export class Game {
 
     addMesh(
       new THREE.CapsuleGeometry(0.34, 0.55, 3, 7),
-      shirtMaterial,
-      0, 1.05, 0
+      shirtMaterial, 0, 1.05, 0
     );
 
     addMesh(
       new THREE.SphereGeometry(0.25, 10, 8),
-      skinMaterial,
-      0, 1.72, 0
+      skinMaterial, 0, 1.72, 0
     );
 
     for (const side of [-1, 1]) {
       addMesh(
         new THREE.BoxGeometry(0.22, 0.62, 0.25),
-        pantsMaterial,
-        side * 0.15, 0.35, 0
+        pantsMaterial, side * 0.15, 0.35, 0
       );
 
       const arm = addMesh(
         new THREE.CapsuleGeometry(0.105, 0.48, 3, 6),
-        shirtMaterial,
-        side * 0.42, 1.04, 0
+        shirtMaterial, side * 0.42, 1.04, 0
       );
 
       arm.rotation.z = side * -0.12;
 
       addMesh(
         new THREE.BoxGeometry(0.25, 0.13, 0.38),
-        darkMaterial,
-        side * 0.15, 0.07, 0.07
+        darkMaterial, side * 0.15, 0.07, 0.07
       );
     }
 
     if (isOfficer) {
       addMesh(
         new THREE.CylinderGeometry(0.25, 0.27, 0.12, 10),
-        darkMaterial,
-        0, 1.96, 0
+        darkMaterial, 0, 1.96, 0
       );
 
       addMesh(
         new THREE.CylinderGeometry(0.20, 0.24, 0.20, 10),
-        shirtMaterial,
-        0, 2.08, 0
+        shirtMaterial, 0, 2.08, 0
       );
 
       addMesh(
         new THREE.SphereGeometry(0.055, 8, 6),
-        goldMaterial,
-        0, 2.08, 0.23
+        goldMaterial, 0, 2.08, 0.23
       );
 
       addMesh(
         new THREE.BoxGeometry(0.12, 0.15, 0.035),
-        goldMaterial,
-        -0.16, 1.22, 0.31
+        goldMaterial, -0.16, 1.22, 0.31
       );
 
       addMesh(
         new THREE.BoxGeometry(0.53, 0.09, 0.36),
-        darkMaterial,
-        0, 0.76, 0
+        darkMaterial, 0, 0.76, 0
       );
 
       addMesh(
         new THREE.BoxGeometry(0.10, 0.09, 0.04),
-        goldMaterial,
-        0, 0.76, 0.20
+        goldMaterial, 0, 0.76, 0.20
       );
     } else {
       const bagMaterial = new THREE.MeshStandardMaterial({
@@ -312,89 +299,120 @@ export class Game {
 
       addMesh(
         new THREE.BoxGeometry(0.30, 0.36, 0.22),
-        bagMaterial,
-        -0.43, 0.88, -0.10
+        bagMaterial, -0.43, 0.88, -0.10
       );
 
       addMesh(
         new THREE.BoxGeometry(0.31, 0.12, 0.035),
-        goldMaterial,
-        -0.43, 1.02, 0.015
+        goldMaterial, -0.43, 1.02, 0.015
       );
     }
 
     this.playerMarker.visible = true;
   }
 
-  // Begin placing the player's street stall.
   beginStallPlacement() {
-    if (this.state.role !== 'vendor') {
-      this.ui.toast('Only vendors can place a street stall.');
-      return;
-    }
-
     if (this.state.stall.isOpen) {
       this.ui.toast('Close your stall before moving it.');
       return;
     }
 
-    if (this.market.placementActive) {
-      this.ui.toast('Your stall is already being positioned.');
+    const forwardX = -Math.sin(this.player.yaw);
+    const forwardZ = -Math.cos(this.player.yaw);
+
+    const startX = this.player.position.x + forwardX * 4;
+    const startZ = this.player.position.z + forwardZ * 4;
+
+    if (!this.market.beginPlayerStallPlacement(startX, startZ)) {
+      this.ui.toast('Unable to start stall placement.');
       return;
     }
 
-    const started = this.market.beginPlayerStallPlacement(
-      this.player.position.x,
-      this.player.position.z
-    );
+    this.placementActive = true;
+    this.player.enabled = false;
 
-    if (!started) {
-      this.ui.toast('Your stall has already been placed.');
-      return;
-    }
-
-    this.nearby = null;
-    this.ui.showInteraction(false);
-    this.ui.toast('Move with WASD. R rotates. E confirms. ESC cancels.');
+    this.ui.toast('PLACE STALL: WASD move • R rotate • E confirm • ESC cancel');
   }
 
-  // Confirm the current preview location.
+  updateStallPlacement(dt) {
+    if (!this.placementActive) return;
+
+    const keys = this.player.keys;
+
+    let forward =
+      (keys.KeyW || keys.ArrowUp ? 1 : 0) -
+      (keys.KeyS || keys.ArrowDown ? 1 : 0);
+
+    let side =
+      (keys.KeyD || keys.ArrowRight ? 1 : 0) -
+      (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+
+    const length = Math.hypot(forward, side);
+
+    if (length > 1) {
+      forward /= length;
+      side /= length;
+    }
+
+    const yaw = this.player.yaw;
+
+    const forwardX = -Math.sin(yaw);
+    const forwardZ = -Math.cos(yaw);
+    const rightX = Math.cos(yaw);
+    const rightZ = -Math.sin(yaw);
+
+    const dx = (forwardX * forward + rightX * side) *
+      this.placementSpeed * dt;
+
+    const dz = (forwardZ * forward + rightZ * side) *
+      this.placementSpeed * dt;
+
+    if (dx !== 0 || dz !== 0) {
+      const stall = this.market.playerStall;
+
+      this.market.movePlayerStallPreview(
+        stall.position.x + dx,
+        stall.position.z + dz
+      );
+    }
+  }
+
   confirmStallPlacement() {
-    if (!this.market.placementActive) return;
+    if (!this.placementActive) return;
 
-    const position = this.market.playerStall.position;
-
-    const valid = this.market.confirmPlayerStallPlacement(
+    const success = this.market.confirmPlayerStallPlacement(
       this.licenseChoice
     );
 
-    if (!valid) {
-      this.ui.toast(
-        'INVALID LOCATION! Move away from buildings and existing stalls.'
-      );
+    if (!success) {
+      this.ui.toast('INVALID LOCATION! Move away from buildings or other stalls.');
       return;
     }
 
-    this.state.stall.isLicensed = this.licenseChoice;
-    this.state.objective = 'Stall placed! Approach it to open and start selling.';
+    this.placementActive = false;
+    this.player.enabled = true;
+
+    this.state.objective = 'Stall placed! Approach it and press interact to open.';
     this.state.save();
 
+    this.ui.toast('STALL PLACED SUCCESSFULLY!');
     this.ui.updateObjective(this.state.objective);
-    this.ui.toast(
-      `STALL PLACED! ${this.licenseChoice ? 'Licensed' : 'Unlicensed'} stall ready.`
-    );
   }
 
   cancelStallPlacement() {
-    if (!this.market.placementActive) return;
+    if (!this.placementActive) return;
 
     this.market.cancelPlayerStallPlacement();
-    this.ui.toast('Stall placement cancelled.');
+
+    this.placementActive = false;
+    this.player.enabled = true;
+
+    this.ui.toast('STALL PLACEMENT CANCELLED');
   }
 
   start(role) {
-    if (this.market.placementActive) {
-      this.market.cancelPlayerStallPlacement();
+    if (this.placementActive) {
+      this.cancelStallPlacement();
     }
 
     this.state.role = role;
@@ -411,9 +429,7 @@ export class Game {
     this.policeCatches = 0;
     this.licenseChoice = false;
 
-    if (this.ui.setChaseAlert) {
-      this.ui.setChaseAlert('hide');
-    }
+    this.ui.setChaseAlert?.('hide');
 
     this.police.stopChase();
     this.police.group.visible = role === 'vendor';
@@ -424,21 +440,21 @@ export class Game {
     }
 
     this.state.objective = role === 'vendor'
-      ? 'Find a location for your street stall'
+      ? 'Place your street stall and start selling'
       : 'Patrol the market and inspect unlicensed vendors';
 
     this.ui.showHUD(role, this.state);
 
     this.ui.toast(
       role === 'vendor'
-        ? 'Press P to place your street stall. Press L to choose its licence.'
+        ? 'Press P to place your stall. Press L to choose its licence.'
         : 'Police duty started. Find unlicensed vendors!'
     );
   }
 
   pause(value = true) {
     this.paused = value;
-    this.player.enabled = !value && this.running;
+    this.player.enabled = !value && this.running && !this.placementActive;
 
     if (value) {
       this.player.dispose();
@@ -448,9 +464,8 @@ export class Game {
   }
 
   interact() {
-    // Allow touch interaction buttons to confirm placement too.
-    if (this.market.placementActive) {
-      this.confirmStallPlacement();
+    if (this.placementActive) {
+      this.ui.toast('Finish placing your stall first.');
       return;
     }
 
@@ -461,8 +476,11 @@ export class Game {
           this.market.closePlayerStall();
           this.ui.toast('Your stall is now closed');
         } else {
-          if (this.state.openStall(this.licenseChoice)) {
-            this.market.openPlayerStall(this.licenseChoice);
+          if (!this.market.playerStall.visible) {
+            this.ui.toast('Press P to place your stall first.');
+          } else if (this.state.openStall(this.licenseChoice)) {
+            this.market.playerStall.userData.isLicensed =
+              this.licenseChoice;
 
             this.ui.toast(
               this.licenseChoice
@@ -482,11 +500,11 @@ export class Game {
           this.ui.toast('Open your stall before selling goods!');
         }
       } else {
-        this.ui.toast('Find your street stall or approach a shopper.');
+        this.ui.toast('Place your stall or approach a shopper.');
       }
     } else if (this.state.role === 'officer') {
       if (this.nearby === 'vendor') {
-        this.ui.toast('Get close enough to catch the fleeing vendor!');
+        this.ui.toast('Vendor inspection controls are coming next.');
       } else if (this.nearby === 'shopper') {
         this.ui.toast('Keep the market walkway clear.');
       } else {
@@ -511,25 +529,17 @@ export class Game {
 
     if (result === 'chasing' && !this.chaseActive) {
       this.chaseActive = true;
-
       this.state.objective = 'POLICE CHASE! Run and escape!';
 
-      if (this.ui.setChaseAlert) {
-        this.ui.setChaseAlert('active', 'POLICE CHASE ACTIVE');
-      }
-
+      this.ui.setChaseAlert?.('active', 'POLICE CHASE ACTIVE');
       this.showChaseToast('POLICE ALERT! They are chasing you!');
     }
 
     if (result === 'escaped' && this.chaseActive) {
       this.chaseActive = false;
-
       this.state.objective = 'You escaped the police! Your stall is still open.';
 
-      if (this.ui.setChaseAlert) {
-        this.ui.setChaseAlert('escaped', 'YOU ESCAPED!');
-      }
-
+      this.ui.setChaseAlert?.('escaped', 'YOU ESCAPED!');
       this.ui.toast('YOU ESCAPED! The officer returned to patrol.');
     }
 
@@ -537,9 +547,7 @@ export class Game {
       this.chaseActive = false;
       this.police.stopChase();
 
-      if (this.ui.setChaseAlert) {
-        this.ui.setChaseAlert('caught', 'CAUGHT! STALL INSPECTED');
-      }
+      this.ui.setChaseAlert?.('caught', 'CAUGHT! STALL INSPECTED');
 
       if (this.police.inspectStall()) {
         this.market.closePlayerStall();
@@ -614,17 +622,16 @@ export class Game {
   update(dt) {
     this.elapsed += dt;
 
-    this.player.update(dt);
+    if (this.placementActive) {
+      this.updateStallPlacement(dt);
+    } else {
+      this.player.update(dt);
+    }
 
     const p = this.player.position;
 
     this.playerMarker.position.copy(p);
     this.playerMarker.rotation.y = this.player.yaw;
-
-    // Keep the placement preview at the player's current position.
-    if (this.market.placementActive) {
-      this.market.movePlayerStallPreview(p.x, p.z);
-    }
 
     for (const shopper of this.shoppers) {
       shopper.update(dt, this.elapsed);
@@ -636,21 +643,23 @@ export class Game {
       this.state.time = 9 * 60;
     }
 
-    if (this.state.role === 'vendor') {
-      this.updateVendorMode(dt, p);
-    } else if (this.state.role === 'officer') {
-      this.updateOfficerMode(dt, p);
+    if (!this.placementActive) {
+      if (this.state.role === 'vendor') {
+        this.updateVendorMode(dt, p);
+      } else if (this.state.role === 'officer') {
+        this.updateOfficerMode(dt, p);
+      }
     }
 
     this.nearby = null;
 
-    // Normal interactions are disabled while positioning the stall.
-    if (!this.market.placementActive) {
+    if (!this.placementActive) {
       if (this.state.role === 'vendor') {
         const playerStall = this.market.playerStall;
 
         if (
           playerStall &&
+          playerStall.visible &&
           p.distanceTo(playerStall.position) < 4
         ) {
           this.nearby = 'playerStall';
@@ -677,20 +686,20 @@ export class Game {
       }
     }
 
-    this.ui.showInteraction(
-      !this.market.placementActive && !!this.nearby
-    );
-
+    this.ui.showInteraction(!!this.nearby);
     this.ui.updateClock(this.state.time);
     this.ui.updateMoney(this.state.money);
-    this.ui.updateObjective(this.state.objective);
+    this.ui.updateObjective(
+      this.placementActive
+        ? 'PLACING STALL — WASD move • R rotate • E confirm • ESC cancel'
+        : this.state.objective
+    );
   }
 
   animate() {
     if (this.disposed) return;
 
     this.frame = requestAnimationFrame(this.animate);
-
     const dt = Math.min(this.clock.getDelta(), 0.04);
 
     if (this.running && !this.paused) {
