@@ -57,7 +57,7 @@ export class Game {
         powerPreference: 'low-power'
       });
     } catch (error) {
-      console.error('Sarojini Market Rush WebGL initialisation failed:', error);
+      console.error('WebGL initialisation failed:', error);
       throw new Error(`Unable to initialise the 3D market: ${error.message}`);
     }
 
@@ -66,7 +66,7 @@ export class Game {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene.add(
-      new THREE.HemisphereLight('#fff0d4', '#6b766b', 2.0)
+      new THREE.HemisphereLight('#fff0d4', '#6b766b', 2)
     );
 
     const sun = new THREE.DirectionalLight('#fff0d4', 2.1);
@@ -145,9 +145,11 @@ export class Game {
       if (!this.placementActive) return;
 
       if (
-        ['KeyW', 'KeyA', 'KeyS', 'KeyD',
-         'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-         'KeyR', 'KeyE', 'Escape'].includes(event.code)
+        [
+          'KeyW', 'KeyA', 'KeyS', 'KeyD',
+          'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+          'KeyR', 'KeyE', 'Escape'
+        ].includes(event.code)
       ) {
         event.preventDefault();
       }
@@ -311,6 +313,17 @@ export class Game {
     this.playerMarker.visible = true;
   }
 
+  setPlacedStallOpen(isOpen) {
+    const stall = this.market.playerStall;
+
+    if (!stall) return;
+
+    // Keep the placed stall visible even when the shop is closed.
+    stall.visible = true;
+    stall.userData.isOpen = isOpen;
+    stall.userData.isLicensed = this.state.stall.isLicensed;
+  }
+
   beginStallPlacement() {
     if (this.state.stall.isOpen) {
       this.ui.toast('Close your stall before moving it.');
@@ -331,7 +344,9 @@ export class Game {
     this.placementActive = true;
     this.player.enabled = false;
 
-    this.ui.toast('PLACE STALL: WASD move • R rotate • E confirm • ESC cancel');
+    this.ui.toast(
+      'PLACE STALL: WASD move • R rotate • E confirm • ESC cancel'
+    );
   }
 
   updateStallPlacement(dt) {
@@ -361,10 +376,12 @@ export class Game {
     const rightX = Math.cos(yaw);
     const rightZ = -Math.sin(yaw);
 
-    const dx = (forwardX * forward + rightX * side) *
+    const dx =
+      (forwardX * forward + rightX * side) *
       this.placementSpeed * dt;
 
-    const dz = (forwardZ * forward + rightZ * side) *
+    const dz =
+      (forwardZ * forward + rightZ * side) *
       this.placementSpeed * dt;
 
     if (dx !== 0 || dz !== 0) {
@@ -385,14 +402,20 @@ export class Game {
     );
 
     if (!success) {
-      this.ui.toast('INVALID LOCATION! Move away from buildings or other stalls.');
+      this.ui.toast(
+        'INVALID LOCATION! Move away from buildings or other stalls.'
+      );
       return;
     }
 
     this.placementActive = false;
     this.player.enabled = true;
 
-    this.state.objective = 'Stall placed! Approach it and press interact to open.';
+    this.setPlacedStallOpen(false);
+
+    this.state.objective =
+      'Stall placed! Approach it and interact to open.';
+
     this.state.save();
 
     this.ui.toast('STALL PLACED SUCCESSFULLY!');
@@ -473,14 +496,13 @@ export class Game {
       if (this.nearby === 'playerStall') {
         if (this.state.stall.isOpen) {
           this.state.closeStall();
-          this.market.closePlayerStall();
+          this.setPlacedStallOpen(false);
           this.ui.toast('Your stall is now closed');
         } else {
           if (!this.market.playerStall.visible) {
             this.ui.toast('Press P to place your stall first.');
           } else if (this.state.openStall(this.licenseChoice)) {
-            this.market.playerStall.userData.isLicensed =
-              this.licenseChoice;
+            this.setPlacedStallOpen(true);
 
             this.ui.toast(
               this.licenseChoice
@@ -537,7 +559,8 @@ export class Game {
 
     if (result === 'escaped' && this.chaseActive) {
       this.chaseActive = false;
-      this.state.objective = 'You escaped the police! Your stall is still open.';
+      this.state.objective =
+        'You escaped the police! Your stall is still open.';
 
       this.ui.setChaseAlert?.('escaped', 'YOU ESCAPED!');
       this.ui.toast('YOU ESCAPED! The officer returned to patrol.');
@@ -550,7 +573,7 @@ export class Game {
       this.ui.setChaseAlert?.('caught', 'CAUGHT! STALL INSPECTED');
 
       if (this.police.inspectStall()) {
-        this.market.closePlayerStall();
+        this.setPlacedStallOpen(false);
 
         this.ui.toast(
           this.state.fines.outstanding > 0
@@ -562,7 +585,8 @@ export class Game {
         this.state.save();
       }
 
-      this.state.objective = 'Police inspection complete. Your stall was closed.';
+      this.state.objective =
+        'Police inspection complete. Your stall was closed.';
     }
 
     if (!activeUnlicensedStall && result !== 'caught') {
@@ -689,6 +713,7 @@ export class Game {
     this.ui.showInteraction(!!this.nearby);
     this.ui.updateClock(this.state.time);
     this.ui.updateMoney(this.state.money);
+
     this.ui.updateObjective(
       this.placementActive
         ? 'PLACING STALL — WASD move • R rotate • E confirm • ESC cancel'
@@ -700,6 +725,7 @@ export class Game {
     if (this.disposed) return;
 
     this.frame = requestAnimationFrame(this.animate);
+
     const dt = Math.min(this.clock.getDelta(), 0.04);
 
     if (this.running && !this.paused) {
