@@ -28,9 +28,17 @@ export class Game {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#b9d0cf');
-    this.scene.fog = new THREE.Fog('#b9d0cf', 32, 75);
 
-    this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 120);
+    // Extended fog for the expanded market.
+    this.scene.fog = new THREE.Fog('#b9d0cf', 85, 190);
+
+    // Increased camera distance for distant market zones.
+    this.camera = new THREE.PerspectiveCamera(
+      62,
+      1,
+      0.1,
+      220
+    );
 
     // Initialise WebGL safely.
     try {
@@ -55,7 +63,11 @@ export class Game {
         powerPreference: 'low-power'
       });
     } catch (error) {
-      console.error('Sarojini Market Rush WebGL initialisation failed:', error);
+      console.error(
+        'Sarojini Market Rush WebGL initialisation failed:',
+        error
+      );
+
       throw new Error(
         `Unable to initialise the 3D market: ${error.message}`
       );
@@ -82,8 +94,9 @@ export class Game {
     this.camera.position.set(0, 5.5, 14);
     this.camera.lookAt(0, 1, 0);
 
+    // Increased shopper population for the expanded market.
     this.shoppers = Array.from(
-      { length: 18 },
+      { length: 24 },
       (_, i) => new Shopper(this.scene, i)
     );
 
