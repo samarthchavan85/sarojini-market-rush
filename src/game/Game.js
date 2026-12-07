@@ -191,6 +191,20 @@ export class Game {
     this.frame = requestAnimationFrame(this.animate);
   }
 
+  syncHUD() {
+    this.ui.updateMoney?.(this.state.money);
+    this.ui.updateSales?.(this.state.sales);
+    this.ui.updateDay?.(this.state.day);
+    this.ui.updateClock?.(this.state.time);
+    this.ui.updateFine?.(this.state.fines.outstanding);
+    this.ui.updateInventory?.(this.state.inventory);
+    this.ui.updateObjective?.(this.state.objective);
+
+    if (this.state.role === 'officer') {
+      this.ui.updateOfficerStats?.(this.policeCatches);
+    }
+  }
+
   addPlayerMarker() {
     this.playerMarker = new THREE.Group();
     this.scene.add(this.playerMarker);
@@ -488,9 +502,9 @@ export class Game {
       'Stall placed! Approach it and interact to open.';
 
     this.state.save();
+    this.syncHUD();
 
     this.ui.toast('STALL PLACED SUCCESSFULLY!');
-    this.ui.updateObjective(this.state.objective);
   }
 
   cancelStallPlacement() {
@@ -540,6 +554,7 @@ export class Game {
       : 'Patrol the market and inspect unlicensed vendors';
 
     this.ui.showHUD(role, this.state);
+    this.syncHUD();
 
     this.ui.toast(
       role === 'vendor'
@@ -603,8 +618,7 @@ export class Game {
     }
 
     this.state.save();
-    this.ui.updateMoney(this.state.money);
-    this.ui.updateObjective(this.state.objective);
+    this.syncHUD();
   }
 
   updateVendorMode(dt, playerPosition) {
@@ -650,12 +664,13 @@ export class Game {
             : 'CAUGHT! ₹200 fine paid.'
         );
 
-        this.ui.updateMoney(this.state.money);
         this.state.save();
       }
 
       this.state.objective =
         'Police inspection complete. Your stall was closed.';
+
+      this.syncHUD();
     }
 
     if (!activeUnlicensedStall && result !== 'caught') {
@@ -685,8 +700,12 @@ export class Game {
         this.state.objective =
           `Inspection complete! ${this.policeCatches} vendor(s) caught`;
 
+        this.ui.updateOfficerStats?.(this.policeCatches);
+
         this.ui.setChaseAlert?.('caught', 'VENDOR CAUGHT!');
         this.ui.toast('VENDOR CAUGHT! Inspection successful.');
+
+        this.syncHUD();
       } else if (!wasFleeing && vendor.isFleeing) {
         this.ui.setChaseAlert?.('active', 'UNLICENSED VENDOR FLEEING!');
         this.ui.toast('Unlicensed vendor spotted! Catch them!');
@@ -739,7 +758,7 @@ export class Game {
 
         if (sold) {
           this.state.save();
-          this.ui.updateMoney(this.state.money);
+          this.syncHUD();
 
           if (this.elapsed - this.lastCustomerToast > 2) {
             this.ui.toast('CUSTOMER PURCHASED A T-SHIRT! +₹120');
