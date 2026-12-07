@@ -1,3 +1,4 @@
+
 import * as THREE from 'three';
 import { Market } from '../world/Market.js';
 import { Shopper } from '../npc/Shopper.js';
@@ -276,7 +277,8 @@ export class Game {
         darkMaterial, side * 0.15, 0.07, 0.07
       );
     }
-        if (isOfficer) {
+
+    if (isOfficer) {
       addMesh(
         new THREE.CylinderGeometry(0.25, 0.27, 0.12, 10),
         darkMaterial, 0, 1.96, 0
@@ -329,17 +331,35 @@ export class Game {
   setPlacedStallOpen(isOpen) {
     const stall = this.market.playerStall;
 
-    if (!stall) return;
+    if (!stall || !this.market.playerStallPlaced) {
+      return false;
+    }
 
-    // Keep the placed stall visible even when the shop is closed.
+    if (isOpen) {
+      const success = this.market.openPlayerStall(
+        this.state.stall.isLicensed
+      );
+
+      if (!success) return false;
+    } else {
+      this.market.closePlayerStall();
+    }
+
     stall.visible = true;
     stall.userData.isOpen = isOpen;
     stall.userData.isLicensed = this.state.stall.isLicensed;
+
+    return true;
   }
 
   beginStallPlacement() {
     if (this.state.stall.isOpen) {
       this.ui.toast('Close your stall before moving it.');
+      return;
+    }
+
+    if (this.market.playerStallPlaced) {
+      this.ui.toast('Your stall has already been placed.');
       return;
     }
 
@@ -349,9 +369,8 @@ export class Game {
     const rightX = Math.cos(yaw);
     const rightZ = -Math.sin(yaw);
 
-    // Search nearby open ground instead of starting inside the central shops.
-    // Test each candidate before activating placement mode.
     const candidates = [];
+
     for (const distance of [8, 12, 16, 20, 24, 28]) {
       candidates.push({
         x: this.player.position.x + forwardX * distance,
@@ -361,14 +380,18 @@ export class Game {
       for (const side of [-1, 1]) {
         for (const lateral of [5, 10, 15]) {
           candidates.push({
-            x: this.player.position.x + forwardX * distance + rightX * lateral * side,
-            z: this.player.position.z + forwardZ * distance + rightZ * lateral * side
+            x: this.player.position.x +
+              forwardX * distance +
+              rightX * lateral * side,
+            z: this.player.position.z +
+              forwardZ * distance +
+              rightZ * lateral * side
           });
         }
       }
     }
 
-    const start = candidates.find((point) =>
+    const start = candidates.find(point =>
       this.market.isValidPlayerStallPosition(
         point.x,
         point.z,
@@ -547,16 +570,19 @@ export class Game {
           this.setPlacedStallOpen(false);
           this.ui.toast('Your stall is now closed');
         } else {
-          if (!this.market.playerStall.visible) {
+          if (!this.market.playerStallPlaced) {
             this.ui.toast('Press P to place your stall first.');
           } else if (this.state.openStall(this.licenseChoice)) {
-            this.setPlacedStallOpen(true);
-
-            this.ui.toast(
-              this.licenseChoice
-                ? 'Licensed stall opened. You are safe from fines!'
-                : 'Unlicensed stall opened. Watch out for police!'
-            );
+            if (this.setPlacedStallOpen(true)) {
+              this.ui.toast(
+                this.licenseChoice
+                  ? 'Licensed stall opened. You are safe from fines!'
+                  : 'Unlicensed stall opened. Watch out for police!'
+              );
+            } else {
+              this.state.closeStall();
+              this.ui.toast('Unable to open your stall. Try again.');
+            }
           }
         }
       } else if (this.nearby === 'shopper') {
@@ -586,7 +612,8 @@ export class Game {
     this.ui.updateMoney(this.state.money);
     this.ui.updateObjective(this.state.objective);
   }
-    updateVendorMode(dt, playerPosition) {
+
+  updateVendorMode(dt, playerPosition) {
     const activeUnlicensedStall =
       this.state.stall.isOpen &&
       !this.state.stall.isLicensed;
@@ -620,6 +647,7 @@ export class Game {
       this.ui.setChaseAlert?.('caught', 'CAUGHT! STALL INSPECTED');
 
       if (this.police.inspectStall()) {
+        this.state.closeStall();
         this.setPlacedStallOpen(false);
 
         this.ui.toast(
@@ -730,6 +758,7 @@ export class Game {
 
         if (
           playerStall &&
+          this.market.playerStallPlaced &&
           playerStall.visible &&
           p.distanceTo(playerStall.position) < 4
         ) {
