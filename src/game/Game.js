@@ -1,4 +1,3 @@
-
 import * as THREE from 'three';
 import { Market } from '../world/Market.js';
 import { Shopper } from '../npc/Shopper.js';
@@ -25,6 +24,7 @@ export class Game {
 
     this.placementActive = false;
     this.placementSpeed = 7;
+    this.placementKeys = new Set();
 
     this.state = new GameState();
     this.state.load();
@@ -144,13 +144,17 @@ export class Game {
 
       if (!this.placementActive) return;
 
-      if (
-        [
-          'KeyW', 'KeyA', 'KeyS', 'KeyD',
-          'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-          'KeyR', 'KeyE', 'Escape'
-        ].includes(event.code)
-      ) {
+      const movementKeys = [
+        'KeyW', 'KeyA', 'KeyS', 'KeyD',
+        'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'
+      ];
+
+      if (movementKeys.includes(event.code)) {
+        event.preventDefault();
+        this.placementKeys.add(event.code);
+      }
+
+      if (['KeyR', 'KeyE', 'Escape'].includes(event.code)) {
         event.preventDefault();
       }
 
@@ -168,8 +172,18 @@ export class Game {
       }
     };
 
+    this.handlePlacementKeyUp = (event) => {
+      this.placementKeys.delete(event.code);
+    };
+
+    this.handlePlacementBlur = () => {
+      this.placementKeys.clear();
+    };
+
     window.addEventListener('keydown', this.handleLicenseKey);
     window.addEventListener('keydown', this.handlePlacementKey);
+    window.addEventListener('keyup', this.handlePlacementKeyUp);
+    window.addEventListener('blur', this.handlePlacementBlur);
 
     this.animate = this.animate.bind(this);
     this.frame = requestAnimationFrame(this.animate);
@@ -262,8 +276,7 @@ export class Game {
         darkMaterial, side * 0.15, 0.07, 0.07
       );
     }
-
-    if (isOfficer) {
+        if (isOfficer) {
       addMesh(
         new THREE.CylinderGeometry(0.25, 0.27, 0.12, 10),
         darkMaterial, 0, 1.96, 0
@@ -330,18 +343,51 @@ export class Game {
       return;
     }
 
-    const forwardX = -Math.sin(this.player.yaw);
-    const forwardZ = -Math.cos(this.player.yaw);
+    const yaw = this.player.yaw;
+    const forwardX = -Math.sin(yaw);
+    const forwardZ = -Math.cos(yaw);
+    const rightX = Math.cos(yaw);
+    const rightZ = -Math.sin(yaw);
 
-    const startX = this.player.position.x + forwardX * 4;
-    const startZ = this.player.position.z + forwardZ * 4;
+    // Search nearby open ground instead of starting inside the central shops.
+    // Test each candidate before activating placement mode.
+    const candidates = [];
+    for (const distance of [8, 12, 16, 20, 24, 28]) {
+      candidates.push({
+        x: this.player.position.x + forwardX * distance,
+        z: this.player.position.z + forwardZ * distance
+      });
 
-    if (!this.market.beginPlayerStallPlacement(startX, startZ)) {
+      for (const side of [-1, 1]) {
+        for (const lateral of [5, 10, 15]) {
+          candidates.push({
+            x: this.player.position.x + forwardX * distance + rightX * lateral * side,
+            z: this.player.position.z + forwardZ * distance + rightZ * lateral * side
+          });
+        }
+      }
+    }
+
+    const start = candidates.find((point) =>
+      this.market.isValidPlayerStallPosition(
+        point.x,
+        point.z,
+        this.market.placementRotation
+      )
+    );
+
+    if (!start) {
+      this.ui.toast('No free space nearby. Move to an open lane and try again.');
+      return;
+    }
+
+    if (!this.market.beginPlayerStallPlacement(start.x, start.z)) {
       this.ui.toast('Unable to start stall placement.');
       return;
     }
 
     this.placementActive = true;
+    this.placementKeys.clear();
     this.player.enabled = false;
 
     this.ui.toast(
@@ -352,15 +398,15 @@ export class Game {
   updateStallPlacement(dt) {
     if (!this.placementActive) return;
 
-    const keys = this.player.keys;
+    const keys = this.placementKeys;
 
     let forward =
-      (keys.KeyW || keys.ArrowUp ? 1 : 0) -
-      (keys.KeyS || keys.ArrowDown ? 1 : 0);
+      (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) -
+      (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
 
     let side =
-      (keys.KeyD || keys.ArrowRight ? 1 : 0) -
-      (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+      (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) -
+      (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
 
     const length = Math.hypot(forward, side);
 
@@ -409,6 +455,7 @@ export class Game {
     }
 
     this.placementActive = false;
+    this.placementKeys.clear();
     this.player.enabled = true;
 
     this.setPlacedStallOpen(false);
@@ -428,6 +475,7 @@ export class Game {
     this.market.cancelPlayerStallPlacement();
 
     this.placementActive = false;
+    this.placementKeys.clear();
     this.player.enabled = true;
 
     this.ui.toast('STALL PLACEMENT CANCELLED');
@@ -538,8 +586,7 @@ export class Game {
     this.ui.updateMoney(this.state.money);
     this.ui.updateObjective(this.state.objective);
   }
-
-  updateVendorMode(dt, playerPosition) {
+    updateVendorMode(dt, playerPosition) {
     const activeUnlicensedStall =
       this.state.stall.isOpen &&
       !this.state.stall.isLicensed;
@@ -762,6 +809,8 @@ export class Game {
 
     window.removeEventListener('keydown', this.handleLicenseKey);
     window.removeEventListener('keydown', this.handlePlacementKey);
+    window.removeEventListener('keyup', this.handlePlacementKeyUp);
+    window.removeEventListener('blur', this.handlePlacementBlur);
     window.removeEventListener('resize', this.handleResize);
 
     this.player.dispose();
