@@ -17,6 +17,7 @@ export class Game {
     this.nearby = null;
     this.elapsed = 0;
     this.lastToast = 0;
+    this.lastCustomerToast = 0;
     this.licenseChoice = false;
     this.policeCatches = 0;
     this.chaseActive = false;
@@ -522,6 +523,7 @@ export class Game {
     this.officerAlertActive = false;
     this.policeCatches = 0;
     this.licenseChoice = false;
+    this.lastCustomerToast = 0;
 
     this.ui.setChaseAlert?.('hide');
 
@@ -586,17 +588,9 @@ export class Game {
           }
         }
       } else if (this.nearby === 'shopper') {
-        if (this.state.stall.isOpen) {
-          if (this.state.sell('tshirt')) {
-            this.ui.toast('SALE! T-shirt sold for ₹120');
-          } else {
-            this.ui.toast('Out of T-shirts. Restocking arrives in a future update.');
-          }
-        } else {
-          this.ui.toast('Open your stall before selling goods!');
-        }
+        this.ui.toast('Customers purchase automatically when your stall is open.');
       } else {
-        this.ui.toast('Place your stall or approach a shopper.');
+        this.ui.toast('Place your stall or approach it to open.');
       }
     } else if (this.state.role === 'officer') {
       if (this.nearby === 'vendor') {
@@ -718,6 +712,49 @@ export class Game {
     }
   }
 
+  updateCustomers(dt) {
+    const stallOpen =
+      this.running &&
+      this.state.role === 'vendor' &&
+      this.state.stall.isOpen &&
+      this.market.playerStallPlaced &&
+      this.market.playerStallOpen;
+
+    const stallPosition = stallOpen
+      ? this.market.playerStall.position
+      : null;
+
+    for (const shopper of this.shoppers) {
+      shopper.update(
+        dt,
+        this.elapsed,
+        stallPosition,
+        stallOpen
+      );
+
+      if (shopper.purchaseReady && stallOpen) {
+        const sold = this.state.sell('tshirt');
+
+        shopper.completePurchase(sold);
+
+        if (sold) {
+          this.state.save();
+          this.ui.updateMoney(this.state.money);
+
+          if (this.elapsed - this.lastCustomerToast > 2) {
+            this.ui.toast('CUSTOMER PURCHASED A T-SHIRT! +₹120');
+            this.lastCustomerToast = this.elapsed;
+          }
+        } else {
+          if (this.elapsed - this.lastCustomerToast > 3) {
+            this.ui.toast('OUT OF T-SHIRTS! Restock your inventory.');
+            this.lastCustomerToast = this.elapsed;
+          }
+        }
+      }
+    }
+  }
+
   update(dt) {
     this.elapsed += dt;
 
@@ -732,9 +769,7 @@ export class Game {
     this.playerMarker.position.copy(p);
     this.playerMarker.rotation.y = this.player.yaw;
 
-    for (const shopper of this.shoppers) {
-      shopper.update(dt, this.elapsed);
-    }
+    this.updateCustomers(dt);
 
     this.state.time += dt * 0.55;
 
