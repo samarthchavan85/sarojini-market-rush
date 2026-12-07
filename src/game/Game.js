@@ -15,6 +15,7 @@ export class Game {
     this.running = false;
     this.paused = false;
     this.nearby = null;
+    this.nearbyVendor = null;
     this.elapsed = 0;
     this.lastToast = 0;
     this.lastCustomerToast = 0;
@@ -538,6 +539,8 @@ export class Game {
     this.policeCatches = 0;
     this.licenseChoice = false;
     this.lastCustomerToast = 0;
+    this.nearby = null;
+    this.nearbyVendor = null;
 
     this.ui.setChaseAlert?.('hide');
 
@@ -546,7 +549,8 @@ export class Game {
 
     for (const vendor of this.vendors) {
       vendor.group.visible = role === 'officer';
-      vendor.stall.visible = role === 'officer' && !vendor.isCaught;
+      vendor.stall.visible =
+        role === 'officer' && !vendor.isCaught;
     }
 
     this.state.objective = role === 'vendor'
@@ -559,7 +563,7 @@ export class Game {
     this.ui.toast(
       role === 'vendor'
         ? 'Press P to place your stall. Press L to choose its licence.'
-        : 'Police duty started. Find unlicensed vendors!'
+        : 'Police duty started. Approach a vendor and press E to inspect!'
     );
   }
 
@@ -608,12 +612,34 @@ export class Game {
         this.ui.toast('Place your stall or approach it to open.');
       }
     } else if (this.state.role === 'officer') {
-      if (this.nearby === 'vendor') {
-        this.ui.toast('Vendor inspection controls are coming next.');
+      if (this.nearby === 'vendor' && this.nearbyVendor) {
+        const result = this.nearbyVendor.inspect();
+
+        if (!result) {
+          this.ui.toast('This vendor has already been inspected.');
+        } else {
+          this.state.recordPoliceInspection(
+            result.licensed,
+            result.fineAmount
+          );
+
+          if (!result.licensed) {
+            this.policeCatches++;
+
+            this.nearbyVendor.group.visible = false;
+            this.nearbyVendor.stall.visible = false;
+
+            this.ui.setChaseAlert?.('hide');
+            this.ui.updateOfficerStats?.(this.policeCatches);
+          }
+
+          this.ui.toast(result.message);
+          this.syncHUD();
+        }
       } else if (this.nearby === 'shopper') {
         this.ui.toast('Keep the market walkway clear.');
       } else {
-        this.ui.toast('Patrol the market and look for unlicensed vendors.');
+        this.ui.toast('Approach a vendor and press E to inspect their licence.');
       }
     }
 
@@ -678,47 +704,13 @@ export class Game {
     }
   }
 
+  // Police Mode uses manual inspections.
+  // Vendors do not automatically flee or get caught here.
   updateOfficerMode(dt, playerPosition) {
-    let anyVendorFleeing = false;
-
     for (const vendor of this.vendors) {
       if (vendor.isCaught) continue;
 
-      const wasFleeing = vendor.isFleeing;
-      vendor.update(dt, playerPosition, this.elapsed);
-
-      if (vendor.isFleeing) {
-        anyVendorFleeing = true;
-      }
-
-      if (vendor.isCaught) {
-        vendor.group.visible = false;
-        vendor.stall.visible = false;
-
-        this.policeCatches++;
-
-        this.state.objective =
-          `Inspection complete! ${this.policeCatches} vendor(s) caught`;
-
-        this.ui.updateOfficerStats?.(this.policeCatches);
-
-        this.ui.setChaseAlert?.('caught', 'VENDOR CAUGHT!');
-        this.ui.toast('VENDOR CAUGHT! Inspection successful.');
-
-        this.syncHUD();
-      } else if (!wasFleeing && vendor.isFleeing) {
-        this.ui.setChaseAlert?.('active', 'UNLICENSED VENDOR FLEEING!');
-        this.ui.toast('Unlicensed vendor spotted! Catch them!');
-      }
-    }
-
-    if (!anyVendorFleeing && this.officerAlertActive) {
-      this.officerAlertActive = false;
-      this.ui.setChaseAlert?.('hide');
-    }
-
-    if (anyVendorFleeing) {
-      this.officerAlertActive = true;
+      vendor.update(dt, null, this.elapsed);
     }
   }
 
@@ -805,6 +797,7 @@ export class Game {
     }
 
     this.nearby = null;
+    this.nearbyVendor = null;
 
     if (!this.placementActive) {
       if (this.state.role === 'vendor') {
@@ -819,14 +812,23 @@ export class Game {
           this.nearby = 'playerStall';
         }
       } else {
+        let closestVendor = null;
+        let closestDistance = 2.5;
+
         for (const vendor of this.vendors) {
-          if (
-            !vendor.isCaught &&
-            p.distanceTo(vendor.group.position) < 2.5
-          ) {
-            this.nearby = 'vendor';
-            break;
+          if (vendor.isCaught || vendor.isInspected) continue;
+
+          const distance = p.distanceTo(vendor.group.position);
+
+          if (distance < closestDistance) {
+            closestDistance = distance;
+            closestVendor = vendor;
           }
+        }
+
+        if (closestVendor) {
+          this.nearby = 'vendor';
+          this.nearbyVendor = closestVendor;
         }
       }
 
