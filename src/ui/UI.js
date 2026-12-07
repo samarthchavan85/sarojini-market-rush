@@ -7,7 +7,7 @@ export class UI {
     this.currentRole = 'vendor';
 
     this.officerPanel = null;
-    this.officerCaughtValue = null;
+    this.officerValues = {};
   }
 
   show(id) {
@@ -44,22 +44,33 @@ export class UI {
     heading.className = 'panel-heading';
     heading.textContent = 'POLICE DUTY';
 
-    const stat = document.createElement('div');
-    stat.className = 'inventory-item';
+    const stats = [
+      ['inspections', 'Inspections'],
+      ['licensed', 'Licensed vendors'],
+      ['fined', 'Unlicensed vendors fined'],
+      ['amount', 'Total fines issued']
+    ];
 
-    const label = document.createElement('span');
-    label.textContent = 'Vendors caught';
+    panel.appendChild(heading);
 
-    const value = document.createElement('strong');
-    value.id = 'officer-caught-value';
-    value.textContent = '0';
+    stats.forEach(([key, labelText]) => {
+      const item = document.createElement('div');
+      item.className = 'inventory-item';
 
-    stat.append(label, value);
-    panel.append(heading, stat);
+      const label = document.createElement('span');
+      label.textContent = labelText;
+
+      const value = document.createElement('strong');
+      value.textContent = key === 'amount' ? '₹0' : '0';
+
+      item.append(label, value);
+      panel.appendChild(item);
+
+      this.officerValues[key] = value;
+    });
+
     hudLeft.appendChild(panel);
-
     this.officerPanel = panel;
-    this.officerCaughtValue = value;
   }
 
   setRoleLayout(role) {
@@ -73,7 +84,10 @@ export class UI {
       ? salesValue.closest('.stat-card') || salesValue.parentElement
       : null;
 
-    const inventoryPanel = document.querySelector('.inventory-panel:not(.officer-panel)');
+    const inventoryPanel = document.querySelector(
+      '.inventory-panel:not(.officer-panel)'
+    );
+
     const finePanel = document.querySelector('.fine-panel');
 
     this.setElementVisible(salesCard, isVendor);
@@ -92,7 +106,7 @@ export class UI {
     }
 
     if (isOfficer) {
-      this.updateOfficerStats(0);
+      this.updatePoliceStats({});
     }
   }
 
@@ -105,9 +119,7 @@ export class UI {
     ].forEach(id => this.hide(id));
 
     this.show('hud');
-
     this.setRoleLayout(role);
-
     this.setChaseAlert('hide');
 
     this.updateMoney(state.money);
@@ -115,6 +127,8 @@ export class UI {
 
     if (role === 'vendor') {
       this.updateStats(state);
+    } else {
+      this.updatePoliceStats(state.policeStats);
     }
   }
 
@@ -130,10 +144,32 @@ export class UI {
     this.updateObjective(state.objective);
   }
 
-  updateOfficerStats(caught = 0) {
-    if (this.officerCaughtValue) {
-      this.officerCaughtValue.textContent = String(caught);
+  updatePoliceStats(stats = {}) {
+    if (!this.officerPanel) {
+      this.createOfficerPanel();
     }
+
+    const values = {
+      inspections: stats.inspections ?? 0,
+      licensed: stats.licensedChecks ?? 0,
+      fined: stats.vendorsFined ?? 0,
+      amount: `₹${Math.floor(stats.finesIssued ?? 0).toLocaleString('en-IN')}`
+    };
+
+    Object.entries(values).forEach(([key, value]) => {
+      const element = this.officerValues[key];
+
+      if (element) {
+        element.textContent = String(value);
+      }
+    });
+  }
+
+  // Kept for compatibility with existing Game.js calls.
+  updateOfficerStats(caught = 0) {
+    this.updatePoliceStats({
+      vendorsFined: caught
+    });
   }
 
   showPause(value) {
@@ -202,7 +238,7 @@ export class UI {
     if (!element) return;
 
     element.textContent =
-      `₹ ${Math.floor(value).toLocaleString('en-IN')}`;
+      `₹ ${Math.floor(value ?? 0).toLocaleString('en-IN')}`;
   }
 
   updateSales(value) {
@@ -242,8 +278,9 @@ export class UI {
     const element = this.el('clock-value');
     if (!element) return;
 
-    const h = Math.floor(minutes / 60);
-    const m = Math.floor(minutes % 60);
+    const totalMinutes = minutes ?? 0;
+    const h = Math.floor(totalMinutes / 60);
+    const m = Math.floor(totalMinutes % 60);
 
     element.textContent =
       `${String(h % 12 || 12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
