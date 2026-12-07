@@ -1,189 +1,175 @@
 
-export class UI {
+const SAVE_KEY = 'smr-save-v1';
+
+export class GameState {
   constructor() {
-    this.el = id => document.getElementById(id);
-    this.chaseTimer = null;
-    this.toastTimer = null;
-  }
+    this.role = 'vendor';
+    this.money = 500;
+    this.day = 1;
+    this.time = 9 * 60;
 
-  // Show and hide interface elements
-  show(id) {
-    this.el(id)?.classList.remove('hidden');
-  }
-
-  hide(id) {
-    this.el(id)?.classList.add('hidden');
-  }
-
-  // Start the game HUD
-  showHUD(role, state) {
-    [
-      'menu-screen',
-      'role-screen',
-      'help-screen',
-      'pause-screen'
-    ].forEach(id => this.hide(id));
-
-    this.show('hud');
-
-    const roleLabel = this.el('role-label');
-
-    if (roleLabel) {
-      roleLabel.textContent =
-        role === 'vendor' ? 'VENDOR SHIFT' : 'MARKET OFFICER';
-    }
-
-    this.setChaseAlert('hide');
-    this.updateStats(state);
-  }
-
-  // Update all available HUD statistics
-  updateStats(state) {
-    if (!state) return;
-
-    this.updateMoney(state.money);
-    this.updateSales(state.sales);
-    this.updateDay(state.day);
-    this.updateClock(state.time);
-    this.updateObjective(state.objective);
-    this.updateFine(state.fines?.outstanding);
-    this.updateInventory(state.inventory);
-  }
-
-  updateMoney(value) {
-    const element = this.el('money-value');
-
-    if (element) {
-      element.textContent =
-        `₹ ${Math.floor(value || 0).toLocaleString('en-IN')}`;
-    }
-  }
-
-  updateSales(value) {
-    const element = this.el('sales-value');
-
-    if (element) {
-      element.textContent = String(value || 0);
-    }
-  }
-
-  updateDay(value) {
-    const element = this.el('day-value');
-
-    if (element) {
-      element.textContent = `DAY ${value || 1}`;
-    }
-  }
-
-  updateFine(value) {
-    const element = this.el('fine-value');
-
-    if (element) {
-      element.textContent =
-        `₹ ${Math.floor(value || 0).toLocaleString('en-IN')}`;
-    }
-  }
-
-  updateInventory(inventory) {
-    if (!inventory) return;
-
-    const elements = {
-      tshirt: 'tshirt-stock',
-      jeans: 'jeans-stock',
-      hoodie: 'hoodie-stock'
+    this.inventory = {
+      tshirt: 8,
+      jeans: 5,
+      hoodie: 3
     };
 
-    Object.entries(elements).forEach(([item, id]) => {
-      const element = this.el(id);
+    this.sales = 0;
+    this.objective = 'Explore the market and find your stall';
 
-      if (element) {
-        element.textContent = String(inventory[item] || 0);
+    this.stall = {
+      isOpen: false,
+      isLicensed: false
+    };
+
+    this.fines = {
+      fineAmount: 200,
+      outstanding: 0,
+      totalPaid: 0
+    };
+
+    this.settings = {
+      quality: 'low',
+      master: 0.8,
+      sensitivity: 1
+    };
+  }
+
+  load() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return;
+
+      const data = JSON.parse(raw);
+
+      if (data && data.version === 1 && typeof data.money === 'number') {
+        this.money = Math.max(0, data.money);
+        this.day = Math.max(1, data.day || 1);
+
+        this.inventory = {
+          ...this.inventory,
+          ...(data.inventory || {})
+        };
+
+        this.sales = data.sales || 0;
+
+        this.settings = {
+          ...this.settings,
+          ...(data.settings || {})
+        };
+
+        this.stall = {
+          ...this.stall,
+          ...(data.stall || {})
+        };
+
+        this.fines = {
+          ...this.fines,
+          ...(data.fines || {})
+        };
       }
-    });
-  }
-
-  updateObjective(value) {
-    const element = this.el('objective-text');
-
-    if (element) {
-      element.textContent = value || 'Explore the market';
+    } catch (error) {
+      console.warn('Save could not be loaded; starting fresh.', error);
     }
   }
 
-  // Market clock
-  updateClock(minutes) {
-    const element = this.el('clock-value');
-
-    if (!element) return;
-
-    const totalMinutes = Math.max(0, Math.floor(minutes || 0));
-    const h = Math.floor(totalMinutes / 60);
-    const m = totalMinutes % 60;
-
-    element.textContent =
-      `${String(h % 12 || 12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+  save() {
+    try {
+      localStorage.setItem(
+        SAVE_KEY,
+        JSON.stringify({
+          version: 1,
+          money: this.money,
+          day: this.day,
+          inventory: this.inventory,
+          sales: this.sales,
+          settings: this.settings,
+          stall: this.stall,
+          fines: this.fines
+        })
+      );
+    } catch (error) {
+      console.warn('Progress could not be saved.', error);
+    }
   }
 
-  // Pause screen
-  showPause(value) {
-    value ? this.show('pause-screen') : this.hide('pause-screen');
+  openStall(licensed = false) {
+    if (this.stall.isOpen) return false;
+
+    this.stall.isOpen = true;
+    this.stall.isLicensed = licensed;
+
+    this.objective = licensed
+      ? 'Run your licensed market stall'
+      : 'Sell goods from your unlicensed street stall';
+
+    this.save();
+    return true;
   }
 
-  // Contextual interaction hint
-  showInteraction(value) {
-    this.el('interaction-hint')
-      ?.classList.toggle('hidden', !value);
+  closeStall() {
+    if (!this.stall.isOpen) return false;
+
+    this.stall.isOpen = false;
+    this.objective = 'Your stall is closed';
+
+    this.save();
+    return true;
   }
 
-  // Notification messages
-  toast(message) {
-    const element = this.el('toast');
-
-    if (!element) return;
-
-    element.textContent = message;
-    element.classList.remove('hidden');
-
-    clearTimeout(this.toastTimer);
-
-    this.toastTimer = setTimeout(() => {
-      element.classList.add('hidden');
-    }, 2400);
-  }
-
-  // Police chase notifications
-  setChaseAlert(status, message = '') {
-    const alert = this.el('chase-alert');
-    const text = this.el('chase-alert-text');
-
-    if (!alert || !text) return;
-
-    clearTimeout(this.chaseTimer);
-
-    if (status === 'hide') {
-      alert.classList.add('hidden');
-      alert.classList.remove('escaped', 'caught');
-      return;
+  issueFine() {
+    if (!this.stall.isOpen || this.stall.isLicensed) {
+      return false;
     }
 
-    if (status === 'active') {
-      text.textContent = message || 'POLICE CHASE ACTIVE';
-      alert.classList.remove('hidden', 'escaped', 'caught');
-      return;
-    }
+    this.stall.isOpen = false;
 
-    if (status === 'escaped') {
-      text.textContent = message || 'YOU ESCAPED!';
-      alert.classList.remove('hidden', 'caught');
-      alert.classList.add('escaped');
-    } else if (status === 'caught') {
-      text.textContent = message || 'CAUGHT!';
-      alert.classList.remove('hidden', 'escaped');
-      alert.classList.add('caught');
-    }
+    const amount = this.fines.fineAmount;
+    const paid = Math.min(this.money, amount);
 
-    this.chaseTimer = setTimeout(() => {
-      alert.classList.add('hidden');
-    }, 2500);
+    this.money -= paid;
+    this.fines.totalPaid += paid;
+    this.fines.outstanding += amount - paid;
+
+    this.objective = this.fines.outstanding > 0
+      ? `Police inspection: ₹${this.fines.outstanding} fine remains unpaid`
+      : `Police inspection: ₹${amount} fine paid`;
+
+    this.save();
+    return true;
+  }
+
+  payOutstandingFine() {
+    if (this.fines.outstanding <= 0) return false;
+    if (this.money < this.fines.outstanding) return false;
+
+    this.money -= this.fines.outstanding;
+    this.fines.totalPaid += this.fines.outstanding;
+    this.fines.outstanding = 0;
+
+    this.objective = 'Outstanding fine paid';
+    this.save();
+
+    return true;
+  }
+
+  sell(product = 'tshirt') {
+    if (!this.stall.isOpen) return false;
+    if ((this.inventory[product] || 0) <= 0) return false;
+
+    const prices = {
+      tshirt: 120,
+      jeans: 260,
+      hoodie: 340
+    };
+
+    this.inventory[product]--;
+    this.money += prices[product] || 100;
+    this.sales++;
+
+    this.objective = `Great sale! ${this.sales} items sold today`;
+
+    this.save();
+    return true;
   }
 }
