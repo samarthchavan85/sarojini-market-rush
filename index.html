@@ -1,61 +1,308 @@
+
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <meta name="theme-color" content="#17251f" />
-    <meta name="description" content="Run your stall, explore a colourful Delhi street market and survive the daily rush in Sarojini Market Rush." />
-    <title>Sarojini Market Rush</title>
-  </head>
-  <body>
-    <div id="game-root">
-      <canvas id="game-canvas" aria-label="Sarojini Market Rush 3D game"></canvas>
-      <div id="menu-screen" class="screen">
-        <div class="menu-card">
-          <div class="eyebrow">DELHI • INDIA • MARKET LIFE</div>
-          <div class="logo-mark">SMR<span>✦</span></div>
-          <h1>SAROJINI<br/><em>MARKET RUSH</em></h1>
-          <p class="tagline">Big bargains. Bigger chaos.</p>
-          <div class="menu-actions">
-            <button id="play-button" class="primary-button">ENTER THE MARKET <span>→</span></button>
-            <button id="how-button" class="secondary-button">HOW TO PLAY</button>
-          </div>
-          <div class="menu-foot"><span>VERSION 0.1.0</span><span>MADE FOR THE MARKET CROWD</span></div>
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+  />
+  <meta name="theme-color" content="#101914" />
+  <meta
+    name="description"
+    content="Run your stall, explore Sarojini Nagar and experience the rush of Delhi market life."
+  />
+  <title>Sarojini Market Rush</title>
+</head>
+
+<body>
+  <div id="game-root">
+
+    <!-- 3D GAME -->
+    <canvas
+      id="game-canvas"
+      aria-label="Sarojini Market Rush 3D game"
+    ></canvas>
+
+    <!-- MAIN MENU -->
+    <div id="menu-screen" class="screen">
+      <div class="menu-card">
+        <div class="eyebrow">DELHI • INDIA • MARKET LIFE</div>
+
+        <div class="logo-mark">SMR<span>✦</span></div>
+
+        <h1>SAROJINI<br /><em>MARKET RUSH</em></h1>
+
+        <p class="tagline">Big bargains. Bigger chaos.</p>
+
+        <div class="menu-actions">
+          <button id="play-button" class="primary-button">
+            ENTER THE MARKET <span>→</span>
+          </button>
+
+          <button id="how-button" class="secondary-button">
+            HOW TO PLAY
+          </button>
+        </div>
+
+        <div class="menu-foot">
+          <span>VERSION 0.4.0</span>
+          <span>MADE FOR THE MARKET CROWD</span>
         </div>
       </div>
-      <div id="role-screen" class="screen hidden">
-        <div class="panel-card role-card">
-          <div class="eyebrow">CHOOSE YOUR DAY</div><h2>Who's on duty?</h2>
-          <p>Pick a role to start exploring the market.</p>
-          <div class="role-options">
-            <button class="role-option" data-role="vendor"><span class="role-emoji">🛍️</span><b>VENDOR</b><small>Run a stall and make sales</small></button>
-            <button class="role-option" data-role="officer"><span class="role-emoji">🧢</span><b>MARKET OFFICER</b><small>Keep the walkways moving</small></button>
-          </div>
-          <button id="role-back" class="text-button">← Back</button>
-        </div>
-      </div>
-      <div id="help-screen" class="screen hidden">
-        <div class="panel-card help-card"><div class="eyebrow">QUICK GUIDE</div><h2>Find your rhythm</h2>
-          <div class="control-list"><div><b>W A S D</b><span>Move around</span></div><div><b>MOUSE</b><span>Look around (click game first)</span></div><div><b>SHIFT</b><span>Jog</span></div><div><b>E</b><span>Interact nearby</span></div><div><b>ESC</b><span>Pause / release mouse</span></div></div>
-          <p class="muted">On touchscreens, use the on-screen joystick and buttons.</p><button id="help-close" class="primary-button">GOT IT</button>
-        </div>
-      </div>
-      <div id="hud" class="hidden">
-        <header class="hud-top"><div class="hud-brand"><span>SMR</span><div><b>SAROJINI MARKET RUSH</b><small id="role-label">VENDOR SHIFT</small></div></div><div class="hud-stats"><div class="stat"><small>WALLET</small><b id="money-value">₹ 500</b></div><div class="stat"><small>MARKET TIME</small><b id="clock-value">09:00 AM</b></div><button id="pause-button" class="icon-button" aria-label="Pause">Ⅱ</button></div></header>
-        <div class="objective"><span class="objective-dot"></span><div><small>YOUR TASK</small><b id="objective-text">Explore the market and find your stall</b></div></div>
-        <div id="chase-alert" class="chase-alert hidden" role="status" aria-live="polite">
-  <span class="chase-alert-dot"></span>
-  <b id="chase-alert-text">POLICE CHASE ACTIVE</b>
-</div>
-        <div id="interaction-hint" class="interaction-hint hidden">PRESS <b>E</b> TO INTERACT</div>
-        <div id="toast" class="toast hidden"></div>
-        <div class="hud-bottom"><div class="tip-pill">WASD <span>MOVE</span> · SHIFT <span>JOG</span> · E <span>INTERACT</span></div><div class="mini-status" id="crowd-status">● MARKET IS OPEN</div></div>
-        <div id="mobile-controls" class="mobile-controls hidden"><div id="joystick" class="joystick"><div id="stick-knob"></div></div><div class="mobile-actions"><button id="mobile-jog">RUN</button><button id="mobile-interact">E</button></div></div>
-      </div>
-      <div id="pause-screen" class="screen hidden"><div class="panel-card pause-card"><div class="eyebrow">TAKE FIVE</div><h2>Market paused</h2><button id="resume-button" class="primary-button">BACK TO MARKET</button><button id="menu-button" class="secondary-button">MAIN MENU</button></div></div>
-      <div id="loading" class="loading"><span class="loading-spinner"></span><b>SETTING UP THE STALLS...</b></div>
-      <div id="error-screen" class="screen hidden"><div class="panel-card"><h2>Unable to start the 3D market</h2><p id="error-message">Your browser may not support WebGL.</p><p class="muted">Try updating your browser or enabling hardware acceleration.</p></div></div>
     </div>
-    <script type="module" src="/src/main.js"></script>
-  </body>
+
+    <!-- ROLE SELECTION -->
+    <div id="role-screen" class="screen hidden">
+      <div class="panel-card role-card">
+        <div class="eyebrow">CHOOSE YOUR DAY</div>
+
+        <h2>Who's on duty?</h2>
+
+        <p>Choose your role in the busy Sarojini market.</p>
+
+        <div class="role-options">
+          <button class="role-option" data-role="vendor">
+            <span class="role-emoji">🛍️</span>
+            <b>VENDOR</b>
+            <small>Run a stall and make sales</small>
+          </button>
+
+          <button class="role-option" data-role="officer">
+            <span class="role-emoji">🧢</span>
+            <b>MARKET OFFICER</b>
+            <small>Keep the walkways moving</small>
+          </button>
+        </div>
+
+        <button id="role-back" class="text-button">
+          ← Back
+        </button>
+      </div>
+    </div>
+
+    <!-- HELP -->
+    <div id="help-screen" class="screen hidden">
+      <div class="panel-card help-card">
+        <div class="eyebrow">QUICK GUIDE</div>
+
+        <h2>Find your rhythm</h2>
+
+        <div class="control-list">
+          <div><b>W A S D</b><span>Move around</span></div>
+          <div><b>MOUSE</b><span>Look around</span></div>
+          <div><b>SHIFT</b><span>Jog</span></div>
+          <div><b>E</b><span>Interact nearby</span></div>
+          <div><b>ESC</b><span>Pause / release mouse</span></div>
+        </div>
+
+        <p class="muted">
+          On touchscreens, use the on-screen joystick and buttons.
+        </p>
+
+        <button id="help-close" class="primary-button">
+          GOT IT
+        </button>
+      </div>
+    </div>
+
+    <!-- GAME HUD -->
+    <div id="hud" class="hidden">
+
+      <!-- TOP BAR -->
+      <header class="hud-top">
+
+        <div class="hud-brand">
+          <span class="brand-symbol">SMR</span>
+
+          <div>
+            <b>SAROJINI MARKET RUSH</b>
+            <small id="role-label">VENDOR SHIFT</small>
+          </div>
+        </div>
+
+        <div class="hud-stats">
+
+          <div class="stat">
+            <small>WALLET</small>
+            <b id="money-value">₹ 500</b>
+          </div>
+
+          <div class="stat">
+            <small>SALES</small>
+            <b id="sales-value">0</b>
+          </div>
+
+          <div class="stat">
+            <small>MARKET DAY</small>
+            <b id="day-value">DAY 1</b>
+          </div>
+
+          <div class="stat">
+            <small>MARKET TIME</small>
+            <b id="clock-value">09:00 AM</b>
+          </div>
+
+          <button
+            id="pause-button"
+            class="icon-button"
+            aria-label="Pause game"
+          >
+            Ⅱ
+          </button>
+
+        </div>
+      </header>
+
+      <!-- LEFT INFORMATION PANEL -->
+      <aside class="hud-left">
+
+        <!-- OBJECTIVE -->
+        <div class="objective">
+          <span class="objective-dot"></span>
+
+          <div>
+            <small>YOUR MISSION</small>
+            <b id="objective-text">
+              Explore the market and find your stall
+            </b>
+          </div>
+        </div>
+
+        <!-- INVENTORY -->
+        <div class="inventory-panel">
+
+          <div class="panel-heading">
+            <span>MY INVENTORY</span>
+            <small>STOCK</small>
+          </div>
+
+          <div class="inventory-item">
+            <span>👕 T-Shirts</span>
+            <b id="tshirt-stock">8</b>
+          </div>
+
+          <div class="inventory-item">
+            <span>👖 Jeans</span>
+            <b id="jeans-stock">5</b>
+          </div>
+
+          <div class="inventory-item">
+            <span>🧥 Hoodies</span>
+            <b id="hoodie-stock">3</b>
+          </div>
+
+        </div>
+
+        <!-- FINE STATUS -->
+        <div class="fine-panel">
+          <small>OUTSTANDING FINES</small>
+          <b id="fine-value">₹ 0</b>
+        </div>
+
+      </aside>
+
+      <!-- POLICE CHASE ALERT -->
+      <div
+        id="chase-alert"
+        class="chase-alert hidden"
+        role="status"
+        aria-live="polite"
+      >
+        <span class="chase-alert-dot"></span>
+        <b id="chase-alert-text">POLICE CHASE ACTIVE</b>
+      </div>
+
+      <!-- INTERACTION HINT -->
+      <div id="interaction-hint" class="interaction-hint hidden">
+        PRESS <b>E</b> TO INTERACT
+      </div>
+
+      <!-- TOAST -->
+      <div
+        id="toast"
+        class="toast hidden"
+        role="status"
+        aria-live="polite"
+      ></div>
+
+      <!-- BOTTOM HUD -->
+      <div class="hud-bottom">
+
+        <div class="tip-pill">
+          WASD <span>MOVE</span>
+          · SHIFT <span>JOG</span>
+          · E <span>INTERACT</span>
+        </div>
+
+        <div class="mini-status" id="crowd-status">
+          ● MARKET IS OPEN
+        </div>
+
+      </div>
+
+      <!-- MOBILE CONTROLS -->
+      <div id="mobile-controls" class="mobile-controls hidden">
+
+        <div id="joystick" class="joystick">
+          <div id="stick-knob"></div>
+        </div>
+
+        <div class="mobile-actions">
+          <button id="mobile-jog">RUN</button>
+          <button id="mobile-interact">E</button>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- PAUSE SCREEN -->
+    <div id="pause-screen" class="screen hidden">
+      <div class="panel-card pause-card">
+
+        <div class="eyebrow">TAKE FIVE</div>
+
+        <h2>Market paused</h2>
+
+        <p>Your market shift is waiting.</p>
+
+        <button id="resume-button" class="primary-button">
+          BACK TO MARKET
+        </button>
+
+        <button id="menu-button" class="secondary-button">
+          MAIN MENU
+        </button>
+
+      </div>
+    </div>
+
+    <!-- LOADING -->
+    <div id="loading" class="loading">
+      <span class="loading-spinner"></span>
+      <b>SETTING UP THE STALLS...</b>
+    </div>
+
+    <!-- ERROR SCREEN -->
+    <div id="error-screen" class="screen hidden">
+      <div class="panel-card">
+
+        <h2>Unable to start the 3D market</h2>
+
+        <p id="error-message">
+          Your browser may not support WebGL.
+        </p>
+
+        <p class="muted">
+          Try updating your browser or enabling hardware acceleration.
+        </p>
+
+      </div>
+    </div>
+
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
 </html>
