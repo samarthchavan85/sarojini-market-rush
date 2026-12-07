@@ -22,10 +22,19 @@ export class GameState {
       isLicensed: false
     };
 
+    // Fines received by the player in Vendor Mode.
     this.fines = {
       fineAmount: 200,
       outstanding: 0,
       totalPaid: 0
+    };
+
+    // Separate records for the Police Officer role.
+    this.policeStats = {
+      inspections: 0,
+      licensedChecks: 0,
+      vendorsFined: 0,
+      finesIssued: 0
     };
 
     this.settings = {
@@ -67,6 +76,11 @@ export class GameState {
           ...this.fines,
           ...(data.fines || {})
         };
+
+        this.policeStats = {
+          ...this.policeStats,
+          ...(data.policeStats || {})
+        };
       }
     } catch (error) {
       console.warn('Save could not be loaded; starting fresh.', error);
@@ -85,7 +99,8 @@ export class GameState {
           sales: this.sales,
           settings: this.settings,
           stall: this.stall,
-          fines: this.fines
+          fines: this.fines,
+          policeStats: this.policeStats
         })
       );
     } catch (error) {
@@ -117,6 +132,7 @@ export class GameState {
     return true;
   }
 
+  // Vendor Mode: fine charged to the player.
   issueFine() {
     if (!this.stall.isOpen || this.stall.isLicensed) {
       return false;
@@ -134,6 +150,23 @@ export class GameState {
     this.objective = this.fines.outstanding > 0
       ? `Police inspection: ₹${this.fines.outstanding} fine remains unpaid`
       : `Police inspection: ₹${amount} fine paid`;
+
+    this.save();
+    return true;
+  }
+
+  // Police Mode: record an inspection without changing player money.
+  recordPoliceInspection(licensed, fineAmount = 200) {
+    this.policeStats.inspections++;
+
+    if (licensed) {
+      this.policeStats.licensedChecks++;
+      this.objective = 'Inspection complete: valid licence verified';
+    } else {
+      this.policeStats.vendorsFined++;
+      this.policeStats.finesIssued += fineAmount;
+      this.objective = `Unlicensed vendor fined ₹${fineAmount}`;
+    }
 
     this.save();
     return true;
