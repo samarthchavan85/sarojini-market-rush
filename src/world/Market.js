@@ -480,442 +480,206 @@ export class Market {
   }
 
   build() {
-    // Main market ground
-    groundPlane(
-      this.scene,
-      0,
-      0,
-      160,
-      160,
-      '#c8b99a',
-      -0.04
-    );
+    // Overall market footprint. X runs west/east; negative Z is north.
+    groundPlane(this.scene, 0, 0, 140, 130, '#c8b99a', -0.04);
 
-    // Perimeter streets
-    createRoad(this.scene, 0, -72, 150, 8);
-    createRoad(this.scene, 0, 72, 150, 8);
-    createRoad(this.scene, -72, 0, 8, 150);
-    createRoad(this.scene, 72, 0, 8, 150);
+    // Perimeter roads, matching the rectangular market boundary.
+    createRoad(this.scene, 0, -63, 140, 6);
+    createRoad(this.scene, 0, 63, 140, 6);
+    createRoad(this.scene, -68, 0, 6, 126);
+    createRoad(this.scene, 68, 0, 6, 126);
 
-    // Internal horizontal cross roads
-    const crossRoads = [-48, -24, 0, 24, 48];
+    // Main cross roads and named internal lanes. These are deliberately
+    // irregularly spaced rather than a repeated square grid.
+    createRoad(this.scene, 0, -8, 130, 5.5);  // 2nd Cross Road
+    createRoad(this.scene, 0, 57, 130, 5.5);  // 3rd Cross Road
+    createRoad(this.scene, -57, 0, 4.5, 120); // Lane H
+    createRoad(this.scene, -32, -1, 4.2, 112); // Lane G
+    createRoad(this.scene, -4, -1, 4.0, 112); // Lane C
+    createRoad(this.scene, 39, -1, 4.5, 112); // Lane D
+    createRoad(this.scene, 59, -1, 4.0, 112); // eastern access lane
 
-    for (const z of crossRoads) {
-      createRoad(this.scene, 0, z, 135, 8);
-    }
+    // A few short connecting passages make the blocks feel like a real
+    // market precinct instead of a uniform street grid.
+    createRoad(this.scene, -18, -29, 34, 3.2);
+    createRoad(this.scene, 18, -29, 34, 3.2);
+    createRoad(this.scene, 16, 19, 48, 3.2);
+    createRoad(this.scene, -10, 39, 40, 3.2);
 
-    // Internal vertical lanes
-    const verticalLanes = [-48, -24, 0, 24, 48];
-
-    for (const x of verticalLanes) {
-      createRoad(this.scene, x, 0, 8, 135);
-    }
-
-    // Slightly lighter pedestrian paths beside main lanes
-    for (const z of [-36, -12, 12, 36]) {
-      groundPlane(
-        this.scene,
-        0,
-        z,
-        130,
-        3.2,
-        '#b9a98c',
-        0.018
-      );
-    }
-
-    // Market blocks and shop fronts
     const shopColours = [
-      '#d9a77f',
-      '#e4c18f',
-      '#c68f81',
-      '#9eaf91',
-      '#d4b4a0',
-      '#c4a6c9'
+      '#d9a77f', '#e4c18f', '#c68f81',
+      '#9eaf91', '#d4b4a0', '#c4a6c9'
     ];
-
-    const shopRows = [
-      { z: -42, rotation: 0 },
-      { z: -30, rotation: Math.PI },
-      { z: -18, rotation: 0 },
-      { z: -6, rotation: Math.PI },
-      { z: 18, rotation: 0 },
-      { z: 30, rotation: Math.PI },
-      { z: 42, rotation: 0 }
+    const shopLabels = [
+      'FASHION HOUSE', 'DENIM & CO', 'STYLE POINT',
+      'EXPORT WEAR', 'BARGAIN SHOP', 'ACCESSORIES',
+      'THE CLOSET', 'TREND STORE', 'SHOE HOUSE'
     ];
-
-    const shopXs = [-40, -16, 16, 40];
-
     let shopIndex = 0;
 
-    for (const row of shopRows) {
-      for (const x of shopXs) {
-        // Keep the centre pedestrian square open.
-        if (Math.abs(x) < 20 && Math.abs(row.z) < 20) {
-          continue;
-        }
-
-        const labels = [
-          'FASHION',
-          'DENIM HOUSE',
-          'STYLE POINT',
-          'BARGAIN SHOP',
-          'EXPORT WEAR',
-          'ACCESSORIES',
-          'THE CLOSET',
-          'TREND STORE'
-        ];
-
-        const shop = createShop(
-          this.scene,
-          x,
-          row.z,
-          labels[shopIndex % labels.length],
-          shopColours[shopIndex % shopColours.length],
-          row.rotation
-        );
-
-        this.buildings.push(shop);
-
-        const rotated = Math.abs(Math.sin(row.rotation)) > 0.5;
-
-        this.addObstacle(
-          x,
-          row.z,
-          rotated ? 2.6 : 3.6,
-          rotated ? 3.6 : 2.6
-        );
-
-        shopIndex++;
-      }
-    }
-
-    // Babu Market: compact enclosed rows in the north-west.
-    const babuPositions = [
-      [-59, -59], [-51, -59], [-43, -59],
-      [-59, -51], [-51, -51], [-43, -51],
-      [-59, -43], [-51, -43], [-43, -43]
-    ];
-
-    let babuIndex = 0;
-
-    for (const [x, z] of babuPositions) {
+    const addShop = (x, z, rotation = 0, label = null) => {
       const shop = createShop(
         this.scene,
         x,
         z,
-        ['BABU MARKET', 'ETHNIC WEAR', 'SAREE HOUSE'][babuIndex % 3],
-        shopColours[babuIndex % shopColours.length],
-        babuIndex % 2 ? Math.PI : 0
+        label || shopLabels[shopIndex % shopLabels.length],
+        shopColours[shopIndex % shopColours.length],
+        rotation
       );
-
       this.buildings.push(shop);
-      this.addObstacle(x, z, 3.6, 2.6);
-      babuIndex++;
+      const rotated = Math.abs(Math.sin(rotation)) > 0.5;
+      this.addObstacle(x, z, rotated ? 2.6 : 3.6, rotated ? 3.6 : 2.6);
+      shopIndex++;
+      return shop;
+    };
+
+    // NORTH-WEST: Babu Market and its green/open area.
+    groundPlane(this.scene, -47, -39, 35, 38, '#78906c', 0.018);
+    groundPlane(this.scene, -47, -39, 24, 23, '#8b9b76', 0.025);
+
+    // Babu Market's compact shop frontage, kept separate from the export rows.
+    addShop(-55, -18, 0, 'BABU MARKET');
+    addShop(-47, -18, 0, 'ETHNIC WEAR');
+    addShop(-39, -18, 0, 'SAREE HOUSE');
+    addShop(-55, -10, Math.PI, 'TRADITIONAL WEAR');
+    addShop(-47, -10, Math.PI, 'BOUTIQUE');
+    addShop(-39, -10, Math.PI, 'FABRIC HOUSE');
+
+    // NORTHERN EXPORT AREA: two long rows with a shared access lane.
+    // Export Lane B (western row).
+    for (const x of [-20, -12, -4, 4, 12, 20]) {
+      addShop(x, -49, 0);
+    }
+    // Export Lane A (eastern row).
+    for (const x of [-18, -10, -2, 6, 14, 22, 30]) {
+      addShop(x, -36, Math.PI);
     }
 
-    // Permanent street stalls along the shopping lanes.
+    // CENTRAL MARKET: broken-up shop blocks with pedestrian gaps between them.
+    // West-facing block.
+    for (const z of [-1, 7, 15]) {
+      addShop(-24, z, Math.PI / 2);
+    }
+    // Middle block, north and south sides leave a through passage.
+    for (const x of [-15, -7, 1, 9, 17, 25]) {
+      addShop(x, 2, 0);
+    }
+    for (const x of [-15, -7, 1, 9, 17, 25]) {
+      addShop(x, 14, Math.PI);
+    }
+    // East-side block beside Lane D.
+    for (const z of [-1, 7, 15]) {
+      addShop(31, z, -Math.PI / 2);
+    }
+
+    // SOUTHERN EXPORT AREA: staggered blocks for lanes E and F.
+    for (const x of [-22, -14, -6, 2, 10, 18]) {
+      addShop(x, 31, 0);
+    }
+    for (const x of [-18, -10, -2, 6, 14, 22, 30]) {
+      addShop(x, 44, Math.PI);
+    }
+
+    // A small western retail row links Babu Market to the southern lanes.
+    for (const z of [27, 35, 43]) {
+      addShop(-47, z, Math.PI / 2);
+    }
+
+    // Permanent street vendors are placed along selected edges and junctions,
+    // not in the middle of every road. The open lanes remain walkable.
     const palettes = [
       ['#e85d75', '#f4b942', '#48a9a6'],
       ['#5b70bd', '#e6a6bc', '#e6c95b'],
       ['#4b9b73', '#d85f43', '#e5c2a0'],
       ['#a56ac6', '#e7a94e', '#54a9b7']
     ];
-
     const stallData = [
-      [-32, -48, 0, 'TRENDY TEES'],
-      [-8, -48, 1, 'DENIM DEALS'],
-      [16, -48, 2, 'BAG BAZAAR'],
-      [40, -48, 3, 'STYLE HUB'],
-
-      [-40, -24, 1, 'EXPORT CLOTHES'],
-      [-16, -24, 2, 'BARGAIN RACK'],
-      [16, -24, 3, 'FASHION FINDS'],
-      [40, -24, 0, 'THE TEE SHOP'],
-
-      [-40, 0, 2, 'ACCESSORY BOX'],
-      [-16, 0, 0, 'JEWEL STREET'],
-      [16, 0, 1, 'BAG CORNER'],
-      [40, 0, 3, 'DENIM DEPOT'],
-
-      [-40, 24, 3, 'HOODIE HOUSE'],
-      [-16, 24, 1, 'STYLE STOP'],
-      [16, 24, 2, 'COLOUR POP'],
-      [40, 24, 0, 'THE CLOSET'],
-
-      [-32, 48, 0, 'CHAAT CORNER'],
-      [-8, 48, 1, 'SNACK STOP'],
-      [16, 48, 2, 'JUICE JUNCTION'],
-      [40, 48, 3, 'FOOD EXPRESS']
+      [-49, -48, 0, 'BABU BARGAINS'],
+      [-27, -56, 1, 'EXPORT DEALS'],
+      [-7, -56, 2, 'DENIM CORNER'],
+      [16, -56, 3, 'STYLE HUB'],
+      [31, -43, 0, 'SHOE STOP'],
+      [-29, -22, 1, 'BAG BAZAAR'],
+      [27, -22, 2, 'FASHION FINDS'],
+      [-29, 22, 3, 'THE TEE SHOP'],
+      [27, 22, 0, 'ACCESSORY BOX'],
+      [-28, 53, 1, 'EXPORT FINDS'],
+      [-7, 53, 2, 'COLOUR POP'],
+      [16, 53, 3, 'STYLE STOP']
     ];
 
     for (const [x, z, palette, label] of stallData) {
-      const stall = createStall(
-        this.scene,
-        x,
-        z,
-        palettes[palette],
-        label
-      );
-
+      const stall = createStall(this.scene, x, z, palettes[palette], label);
       this.stalls.push(stall);
     }
 
-    // Clothing racks and temporary displays
+    // Clothing racks sit in shop forecourts, away from the main through lanes.
     for (const [x, z, rotation] of [
-      [-30, -36, 0],
-      [-6, -36, 0],
-      [18, -36, 0],
-      [42, -36, 0],
-      [-30, 12, Math.PI / 2],
-      [30, 12, Math.PI / 2],
-      [-30, 36, 0],
-      [30, 36, 0]
+      [-21, -42, 0], [25, -29, 0],
+      [-20, 22, Math.PI / 2], [22, 28, Math.PI / 2],
+      [-20, 39, 0], [22, 39, 0]
     ]) {
       createClothesRack(this.scene, x, z, rotation);
     }
 
-    // Central pedestrian precinct
-    groundPlane(
-      this.scene,
-      0,
-      0,
-      19,
-      19,
-      '#c9b58f',
-      0.035
-    );
+    // Babu Market green/open area: trees, paths and seating.
+    for (const [x, z, scale] of [
+      [-58, -51, 0.95], [-48, -53, 0.9], [-38, -49, 0.9],
+      [-58, -36, 0.85], [-39, -36, 0.85], [-51, -27, 0.8]
+    ]) {
+      createTree(this.scene, x, z, scale);
+    }
+    createRoad(this.scene, -47, -39, 3, 30);
+    for (const [x, z] of [[-54, -31], [-40, -31]]) {
+      box(this.scene, x, 0.55, z, 2.2, 0.18, 0.65, mat('#8b5c3d'));
+      box(this.scene, x - 0.75, 0.28, z, 0.12, 0.55, 0.12, mat('#574536'));
+      box(this.scene, x + 0.75, 0.28, z, 0.12, 0.55, 0.12, mat('#574536'));
+    }
+
+    // Eastern side: open pedestrian/parking connection, not a separate shopping street.
+    groundPlane(this.scene, 61, 25, 12, 48, '#99958a', 0.02);
+    for (let z = 5; z <= 48; z += 7) {
+      box(this.scene, 61, 0.04, z, 9, 0.025, 0.07, mat('#eee4ce'));
+    }
+    makeSign(this.scene, 'PARKING', '#465d77', 61, 4, 0, 5);
+
+    // Simple landmarks orient players without imposing fictional district names.
+    makeSign(this.scene, 'BABU MARKET', '#465d77', -47, 5.2, -5, 8);
+    makeSign(this.scene, 'EXPORT LANE B', '#486b54', -5, 5.2, -42, 8);
+    makeSign(this.scene, 'EXPORT LANE A', '#486b54', 20, 5.2, -29, 8);
+    makeSign(this.scene, 'EXPORT LANE E', '#486b54', 12, 5.2, 37, 8);
+    makeSign(this.scene, 'EXPORT LANE F', '#486b54', -12, 5.2, 50, 8);
+
+    // Entrance on the southern road, with an open approach to the market.
+    box(this.scene, -12, 2.5, 63, 0.8, 5, 1, mat('#96603d'));
+    box(this.scene, 12, 2.5, 63, 0.8, 5, 1, mat('#96603d'));
+    box(this.scene, 0, 5.1, 63, 24.5, 0.6, 1.1, mat('#96603d'));
+    makeSign(this.scene, 'WELCOME TO SAROJINI', '#39443b', 0, 5.3, 62.35, 12);
+
+    // Outer-edge greenery and street lighting.
+    for (const [x, z] of [
+      [-66, -52], [-66, -20], [-66, 20], [-66, 52],
+      [66, -52], [66, -20], [66, 20], [66, 52],
+      [-48, 61], [-24, 61], [28, 61], [50, 61]
+    ]) {
+      createTree(this.scene, x, z, 0.72);
+    }
 
     for (const [x, z] of [
-      [-7, -7], [7, -7], [-7, 7], [7, 7]
+      [-34, -56], [35, -56], [-34, -8], [35, -8],
+      [-34, 57], [35, 57], [-57, 20], [59, 20]
     ]) {
-      const planter = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.8, 0.9, 0.55, 8),
-        mat('#a96f55')
-      );
-
-      planter.position.set(x, 0.28, z);
-      this.scene.add(planter);
-
-      const shrub = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(0.72, 0),
-        mat('#54865c')
-      );
-
-      shrub.position.set(x, 0.95, z);
-      this.scene.add(shrub);
+      createStreetLamp(this.scene, x, z);
     }
 
-    // Eastern pedestrian precinct
-    groundPlane(
-      this.scene,
-      57,
-      0,
-      18,
-      43,
-      '#c7b794',
-      0.025
-    );
-
-    for (const [x, z] of [
-      [52, -16], [62, -16],
-      [52, 0], [62, 0],
-      [52, 16], [62, 16]
-    ]) {
-      createTree(this.scene, x, z, 0.75);
-    }
-
-    // Food street
-    makeSign(
-      this.scene,
-      'FOOD STREET',
-      '#9c513c',
-      0,
-      5,
-      56,
-      8
-    );
-
-    // Babu Market landmark
-    makeSign(
-      this.scene,
-      'BABU MARKET',
-      '#465d77',
-      -53,
-      6,
-      -35,
-      8
-    );
-
-    // Export lane landmark
-    makeSign(
-      this.scene,
-      'EXPORT LANE',
-      '#486b54',
-      48,
-      5,
-      -35,
-      8
-    );
-
-    // Main market landmark
-    makeSign(
-      this.scene,
-      'SAROJINI MARKET',
-      '#39443b',
-      0,
-      6,
-      -66,
-      12
-    );
-
-    // Entrance gate
-    box(this.scene, -12, 2.5, -68, 0.8, 5, 1, mat('#96603d'));
-    box(this.scene, 12, 2.5, -68, 0.8, 5, 1, mat('#96603d'));
-    box(this.scene, 0, 5.1, -68, 24.5, 0.6, 1.1, mat('#96603d'));
-
-    makeSign(
-      this.scene,
-      'WELCOME TO SAROJINI',
-      '#39443b',
-      0,
-      5.3,
-      -67.35,
-      12
-    );
-
-    // Parking areas on western and eastern sides
-    groundPlane(
-      this.scene,
-      -62,
-      12,
-      13,
-      30,
-      '#99958a',
-      0.02
-    );
-
-    groundPlane(
-      this.scene,
-      62,
-      45,
-      13,
-      25,
-      '#99958a',
-      0.02
-    );
-
-    for (let z = 0; z < 27; z += 5) {
-      box(
-        this.scene,
-        -62,
-        0.04,
-        z,
-        11,
-        0.025,
-        0.07,
-        mat('#eee4ce')
-      );
-    }
-
-    for (let z = 35; z < 58; z += 5) {
-      box(
-        this.scene,
-        62,
-        0.04,
-        z,
-        11,
-        0.025,
-        0.07,
-        mat('#eee4ce')
-      );
-    }
-
-    makeSign(
-      this.scene,
-      'PARKING',
-      '#465d77',
-      -62,
-      4,
-      -5,
-      5
-    );
-
-    makeSign(
-      this.scene,
-      'PARKING',
-      '#465d77',
-      62,
-      4,
-      30,
-      5
-    );
-
-    // Trees around the outer market edges
-    for (const [x, z] of [
-      [-68, -52], [-68, -20], [-68, 20], [-68, 52],
-      [68, -52], [68, -20], [68, 20], [68, 52],
-      [-54, 68], [-30, 68], [30, 68], [54, 68]
-    ]) {
-      createTree(this.scene, x, z, 0.85);
-    }
-
-    // Street lights along major cross roads
-    for (const z of [-54, -30, -6, 18, 42]) {
-      createStreetLamp(this.scene, -6, z);
-      createStreetLamp(this.scene, 6, z);
-    }
-
-    // Benches in pedestrian precinct
-    for (const [x, z] of [
-      [52, -7], [62, -7], [52, 8], [62, 8]
-    ]) {
-      box(
-        this.scene,
-        x,
-        0.55,
-        z,
-        2.1,
-        0.18,
-        0.62,
-        mat('#8b5c3d')
-      );
-
-      box(
-        this.scene,
-        x - 0.75,
-        0.28,
-        z,
-        0.12,
-        0.55,
-        0.12,
-        mat('#574536')
-      );
-
-      box(
-        this.scene,
-        x + 0.75,
-        0.28,
-        z,
-        0.12,
-        0.55,
-        0.12,
-        mat('#574536')
-      );
-    }
-
-    // Simple road markings at the main entrance
+    // Road markings at the southern entrance and cross-road junctions.
     for (let x = -8; x <= 8; x += 2) {
-      box(
-        this.scene,
-        x,
-        0.035,
-        -60,
-        1.1,
-        0.025,
-        0.18,
-        mat('#eee4ce')
-      );
+      box(this.scene, x, 0.035, 54, 1.1, 0.025, 0.18, mat('#eee4ce'));
+    }
+    for (const x of [-32, -4, 39]) {
+      for (let z = -5; z <= -1; z += 2) {
+        box(this.scene, x, 0.035, z, 0.18, 0.025, 1.1, mat('#eee4ce'));
+      }
     }
   }
 }
