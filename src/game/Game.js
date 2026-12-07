@@ -192,6 +192,7 @@ export class Game {
     this.frame = requestAnimationFrame(this.animate);
   }
 
+  // Updates the HUD using the latest saved game statistics.
   syncHUD() {
     this.ui.updateMoney?.(this.state.money);
     this.ui.updateSales?.(this.state.sales);
@@ -202,7 +203,7 @@ export class Game {
     this.ui.updateObjective?.(this.state.objective);
 
     if (this.state.role === 'officer') {
-      this.ui.updateOfficerStats?.(this.policeCatches);
+      this.ui.updatePoliceStats?.(this.state.policeStats);
     }
   }
 
@@ -630,7 +631,6 @@ export class Game {
             this.nearbyVendor.stall.visible = false;
 
             this.ui.setChaseAlert?.('hide');
-            this.ui.updateOfficerStats?.(this.policeCatches);
           }
 
           this.ui.toast(result.message);
