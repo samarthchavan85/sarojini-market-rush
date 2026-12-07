@@ -5,14 +5,12 @@ const materials = {};
 
 function mat(color, roughness = 0.9) {
   const key = `${color}-${roughness}`;
-
   if (!materials[key]) {
     materials[key] = new THREE.MeshStandardMaterial({
       color,
       roughness
     });
   }
-
   return materials[key];
 }
 
@@ -26,7 +24,6 @@ function box(parent, x, y, z, sx, sy, sz, material, cast = false) {
   mesh.castShadow = cast;
   mesh.receiveShadow = true;
   parent.add(mesh);
-
   return mesh;
 }
 
@@ -39,7 +36,6 @@ function groundPlane(scene, x, z, width, depth, color, y = 0.005) {
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(x, y, z);
   scene.add(mesh);
-
   return mesh;
 }
 
@@ -73,7 +69,6 @@ function makeSign(parent, text, color, x, y, z, width = 3.2) {
 
   sign.position.z = 0.075;
   group.add(sign);
-
   return group;
 }
 
@@ -82,14 +77,11 @@ function createStall(scene, x, z, palette, label) {
   group.position.set(x, 0, z);
   scene.add(group);
 
-  const wood = mat('#96603d');
-  const dark = mat('#50382b');
-
-  box(group, 0, 0.65, 0, 3.4, 1.3, 1.6, wood);
+  box(group, 0, 0.65, 0, 3.4, 1.3, 1.6, mat('#96603d'));
   box(group, 0, 1.36, 0, 3.55, 0.12, 1.72, mat('#d7b58a'));
 
   for (let i = 0; i < 8; i++) {
-    const cloth = box(
+    box(
       group,
       -1.25 + i * 0.36,
       2.02,
@@ -100,8 +92,6 @@ function createStall(scene, x, z, palette, label) {
       mat(palette[i % palette.length])
     );
 
-    cloth.rotation.z = i % 2 ? 0.06 : -0.06;
-
     box(
       group,
       -1.25 + i * 0.36,
@@ -110,7 +100,7 @@ function createStall(scene, x, z, palette, label) {
       0.035,
       0.1,
       0.035,
-      dark
+      mat('#50382b')
     );
   }
 
@@ -118,11 +108,9 @@ function createStall(scene, x, z, palette, label) {
   box(group, 0, 2.83, 0, 0.08, 0.3, 2.15, mat(palette[1]));
 
   makeSign(group, label, '#333d34', 0, 3.25, 0.83, 3.4);
-
   return group;
 }
 
-// A shop with a proper open-looking front facade.
 function createShop(scene, x, z, label, color, rotation = 0) {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
@@ -131,31 +119,21 @@ function createShop(scene, x, z, label, color, rotation = 0) {
 
   const wall = mat(color);
   const trim = mat('#e8d4b1');
-  const dark = mat('#51483c');
-  const glass = mat('#829c91');
 
-  // Side walls and rear wall.
   box(group, -3.38, 2.6, 0, 0.44, 5.2, 5.2, wall);
   box(group, 3.38, 2.6, 0, 0.44, 5.2, 5.2, wall);
   box(group, 0, 2.6, -2.38, 6.8, 5.2, 0.44, wall);
 
-  // Front pillars leave space for the entrance and display window.
   box(group, -2.85, 2.6, 2.38, 0.55, 5.2, 0.44, wall);
   box(group, 3.05, 2.6, 2.38, 0.55, 5.2, 0.44, wall);
-
-  // Upper facade.
   box(group, 0, 4.72, 2.38, 5.3, 0.96, 0.44, wall);
 
-  // Door and display window.
-  box(group, -1.75, 1.48, 2.42, 1.45, 2.95, 0.12, dark);
-  box(group, 1.0, 1.65, 2.42, 2.45, 2.45, 0.12, glass);
+  box(group, -1.75, 1.48, 2.42, 1.45, 2.95, 0.12, mat('#51483c'));
+  box(group, 1.0, 1.65, 2.42, 2.45, 2.45, 0.12, mat('#829c91'));
 
-  // Window trim and door handle.
   box(group, 1.0, 2.9, 2.5, 2.6, 0.12, 0.12, trim);
   box(group, 1.0, 0.42, 2.5, 2.6, 0.12, 0.12, trim);
-  box(group, -1.15, 1.5, 2.51, 0.07, 0.35, 0.07, mat('#d8c18e'));
 
-  // Shop awning.
   box(group, 0, 3.62, 3.0, 6.6, 0.2, 1.25, mat('#d9a65d'));
 
   for (let i = 0; i < 7; i++) {
@@ -172,7 +150,6 @@ function createShop(scene, x, z, label, color, rotation = 0) {
   }
 
   makeSign(group, label, '#39443b', 0, 5.55, 2.72, 6.8);
-
   return group;
 }
 
@@ -283,12 +260,7 @@ export class Market {
   }
 
   addObstacle(x, z, halfX, halfZ) {
-    this.placementObstacles.push({
-      x,
-      z,
-      halfX,
-      halfZ
-    });
+    this.placementObstacles.push({ x, z, halfX, halfZ });
   }
 
   createPlayerStall() {
@@ -301,7 +273,6 @@ export class Market {
     );
 
     this.playerStall.visible = false;
-
     this.playerStall.userData.isPlayerStall = true;
     this.playerStall.userData.isLicensed = false;
     this.playerStall.userData.isPlacementPreview = false;
@@ -309,11 +280,7 @@ export class Market {
   }
 
   beginPlayerStallPlacement(x = 0, z = 0) {
-    if (
-      !this.playerStall ||
-      this.playerStallPlaced ||
-      this.placementActive
-    ) {
+    if (!this.playerStall || this.playerStallPlaced || this.placementActive) {
       return false;
     }
 
@@ -329,23 +296,12 @@ export class Market {
   }
 
   movePlayerStallPreview(x, z) {
-    if (!this.placementActive || !this.playerStall) {
-      return false;
-    }
+    if (!this.placementActive || !this.playerStall) return false;
 
     const limit = this.worldLimit - 3;
 
-    this.playerStall.position.x = THREE.MathUtils.clamp(
-      x,
-      -limit,
-      limit
-    );
-
-    this.playerStall.position.z = THREE.MathUtils.clamp(
-      z,
-      -limit,
-      limit
-    );
+    this.playerStall.position.x = THREE.MathUtils.clamp(x, -limit, limit);
+    this.playerStall.position.z = THREE.MathUtils.clamp(z, -limit, limit);
 
     return this.isValidPlayerStallPosition(
       this.playerStall.position.x,
@@ -355,9 +311,7 @@ export class Market {
   }
 
   rotatePlayerStallPreview(angle = Math.PI / 4) {
-    if (!this.placementActive || !this.playerStall) {
-      return false;
-    }
+    if (!this.placementActive || !this.playerStall) return false;
 
     this.placementRotation += angle;
     this.playerStall.rotation.y = this.placementRotation;
@@ -391,12 +345,7 @@ export class Market {
       const dx = Math.abs(x - stall.position.x);
       const dz = Math.abs(z - stall.position.z);
 
-      if (
-        dx < halfX + 1.95 &&
-        dz < halfZ + 1.075
-      ) {
-        return false;
-      }
+      if (dx < halfX + 1.95 && dz < halfZ + 1.075) return false;
     }
 
     for (const obstacle of this.placementObstacles) {
@@ -415,9 +364,7 @@ export class Market {
   }
 
   confirmPlayerStallPlacement(licensed = false) {
-    if (!this.placementActive || !this.playerStall) {
-      return false;
-    }
+    if (!this.placementActive || !this.playerStall) return false;
 
     const position = this.playerStall.position;
 
@@ -442,9 +389,7 @@ export class Market {
   }
 
   cancelPlayerStallPlacement() {
-    if (!this.placementActive || !this.playerStall) {
-      return false;
-    }
+    if (!this.placementActive || !this.playerStall) return false;
 
     this.placementActive = false;
     this.playerStall.visible = false;
@@ -465,7 +410,6 @@ export class Market {
 
     this.playerStallOpen = true;
     this.playerStall.visible = true;
-
     this.playerStall.userData.isOpen = true;
     this.playerStall.userData.isLicensed = licensed;
 
@@ -542,7 +486,7 @@ export class Market {
 
     const addLamp = (x, z) => {
       createStreetLamp(scene, x, z);
-      this.addObstacle(x, z, 0.55, 0.55);
+      this.addObstacle(x, z, 0.7, 0.7);
     };
 
     const addTree = (x, z, scale = 1) => {
@@ -550,80 +494,34 @@ export class Market {
       this.addObstacle(x, z, 1.4 * scale, 1.4 * scale);
     };
 
-    const horizontalRoad = (z, width = 4.5) => {
+    const horizontalRoad = (z, width = 4.2) => {
       groundPlane(scene, 0, z, 130, width, '#77736b', 0.018);
     };
 
-    const verticalRoad = (x, width = 4.5) => {
+    const verticalRoad = (x, width = 4.2) => {
       groundPlane(scene, x, 0, width, 130, '#77736b', 0.018);
     };
 
-    const addParking = (x, z, width, depth) => {
-      groundPlane(scene, x, z, width, depth, '#aaa69d', 0.025);
-
-      const left = x - width / 2 + 2;
-      const right = x + width / 2 - 2;
-      const top = z - depth / 2 + 2;
-      const bottom = z + depth / 2 - 2;
-
-      for (let px = left; px <= right; px += 4) {
-        box(
-          scene,
-          px,
-          0.045,
-          z,
-          0.055,
-          0.025,
-          depth - 4,
-          mat('#eee6d4')
-        );
-      }
-
-      for (const pz of [top, bottom]) {
-        box(
-          scene,
-          x,
-          0.045,
-          pz,
-          width - 4,
-          0.025,
-          0.06,
-          mat('#eee6d4')
-        );
-      }
-    };
-
-    // --------------------------------------------------
-    // 1. Ground and market boundary.
-    // --------------------------------------------------
-
+    // 1. Ground.
     groundPlane(scene, 0, 0, 145, 145, '#b9b4a8', -0.06);
     groundPlane(scene, 0, 0, 124, 124, '#d0c4aa', -0.035);
 
-    // A quieter outer road network.
+    // 2. Outer roads.
     horizontalRoad(-63, 5);
     horizontalRoad(63, 5);
     verticalRoad(-63, 5);
     verticalRoad(63, 5);
 
-    // --------------------------------------------------
-    // 2. Internal cross roads.
-    // These are narrow and meet at clean junctions.
-    // --------------------------------------------------
-
+    // 3. Internal roads.
     for (const z of [-43, -19, 7, 33, 55]) {
-      horizontalRoad(z, 4.2);
+      horizontalRoad(z);
     }
 
-    // Main north-south connecting lanes.
     for (const x of [-48, -25, 0, 25, 48]) {
-      verticalRoad(x, 4.2);
+      verticalRoad(x);
     }
 
-    // --------------------------------------------------
-    // 3. Babu Market - northwest.
-    // --------------------------------------------------
-
+    // 4. Babu Market.
     groundPlane(scene, -48, -49, 26, 22, '#c8baa2', 0.012);
 
     for (const z of [-55, -47]) {
@@ -632,42 +530,24 @@ export class Market {
       addShop(-41, z, -Math.PI / 2, 'ETHNIC WEAR');
     }
 
-    makeSign(
-      scene,
-      'BABU MARKET',
-      '#465d77',
-      -48,
-      6,
-      -36,
-      8
-    );
+    makeSign(scene, 'BABU MARKET', '#465d77', -48, 6, -36, 8);
 
-    // --------------------------------------------------
-    // 4. Main central shopping precinct.
-    // Shop rows face pedestrian lanes.
-    // --------------------------------------------------
-
+    // 5. Central shopping precinct.
     groundPlane(scene, 0, 0, 54, 70, '#d7c7a7', 0.012);
 
-    const centralShopRows = [
+    const centralRows = [
       { x: -9, rotation: Math.PI / 2 },
       { x: 9, rotation: -Math.PI / 2 },
       { x: 17, rotation: Math.PI / 2 },
       { x: 35, rotation: -Math.PI / 2 }
     ];
 
-    const shopZPositions = [
-      -29, -21, -13, -5,
-      5, 13, 21, 29
-    ];
-
-    for (const row of centralShopRows) {
-      for (const z of shopZPositions) {
+    for (const row of centralRows) {
+      for (const z of [-29, -21, -13, -5, 5, 13, 21, 29]) {
         addShop(row.x, z, row.rotation);
       }
     }
 
-    // Cross passages between shopping rows.
     for (const z of [-34, -9, 17, 37]) {
       groundPlane(scene, 13, z, 44, 5.5, '#cdbd9e', 0.022);
     }
@@ -682,11 +562,7 @@ export class Market {
       11
     );
 
-    // --------------------------------------------------
-    // 5. Export shopping lanes.
-    // Connected pedestrian passages, not isolated blocks.
-    // --------------------------------------------------
-
+    // 6. Export shopping lanes.
     groundPlane(scene, 42, -17, 18, 43, '#d8c9a9', 0.02);
 
     for (const z of [-31, -23, -15, -7, 1, 9]) {
@@ -694,97 +570,59 @@ export class Market {
       addShop(48, z, -Math.PI / 2, 'FASHION STORE');
     }
 
-    makeSign(
-      scene,
-      'EXPORT LANE A',
-      '#486b54',
-      42,
-      5.8,
-      -40,
-      7
-    );
+    makeSign(scene, 'EXPORT LANE A', '#486b54', 42, 5.8, -40, 7);
+    makeSign(scene, 'EXPORT LANE D', '#486b54', 42, 5.8, 16, 7);
 
-    makeSign(
-      scene,
-      'EXPORT LANE D',
-      '#486b54',
-      42,
-      5.8,
-      16,
-      7
-    );
-
-    // Southern export-lane shopping row.
     for (const x of [-34, -26, -18, -10, -2, 6, 14, 22]) {
       addShop(x, 43, 0, 'EXPORT COLLECTION');
     }
 
-    makeSign(
-      scene,
-      'EXPORT LANE F',
-      '#486b54',
-      0,
-      5.8,
-      50,
-      7
-    );
+    makeSign(scene, 'EXPORT LANE F', '#486b54', 0, 5.8, 50, 7);
 
-    // --------------------------------------------------
-    // 6. Eastern pedestrian precinct.
-    // --------------------------------------------------
-
+    // 7. Eastern pedestrian precinct.
     groundPlane(scene, 54, 0, 17, 49, '#d7c7a7', 0.025);
 
-    for (const [x, z, palette, label] of [
+    const palettes = [
+      ['#e85d75', '#f4b942', '#48a9a6'],
+      ['#5b70bd', '#e6a6bc', '#e6c95b'],
+      ['#4b9b73', '#d85f43', '#e5c2a0'],
+      ['#a56ac6', '#e7a94e', '#54a9b7']
+    ];
+
+    const pedestrianStalls = [
       [53, -22, 0, 'BAG BAZAAR'],
       [53, -8, 1, 'FASHION FINDS'],
       [53, 8, 2, 'ACCESSORIES'],
       [53, 22, 3, 'STYLE STOP']
-    ]) {
-      const palettes = [
-        ['#e85d75', '#f4b942', '#48a9a6'],
-        ['#5b70bd', '#e6a6bc', '#e6c95b'],
-        ['#4b9b73', '#d85f43', '#e5c2a0'],
-        ['#a56ac6', '#e7a94e', '#54a9b7']
-      ];
+    ];
 
-      const stall = createStall(scene, x, z, palettes[palette], label);
-      this.stalls.push(stall);
+    for (const [x, z, palette, label] of pedestrianStalls) {
+      this.stalls.push(createStall(scene, x, z, palettes[palette], label));
     }
 
-    // --------------------------------------------------
-    // 7. Western parking and surrounding area.
-    // --------------------------------------------------
+    // 8. Western parking.
+    groundPlane(scene, -54, 18, 18, 30, '#aaa69d', 0.025);
 
-    addParking(-54, 18, 18, 30);
+    for (let x = -61; x <= -47; x += 4) {
+      box(scene, x, 0.045, 18, 0.055, 0.025, 26, mat('#eee6d4'));
+    }
 
-    makeSign(
-      scene,
-      'PARKING',
-      '#465d77',
-      -54,
-      4,
-      0,
-      5
-    );
+    makeSign(scene, 'PARKING', '#465d77', -54, 4, 0, 5);
 
-    // Small surrounding buildings, kept outside the main lanes.
     addShop(-56, 42, Math.PI / 2, 'LOCAL SHOPS');
     addShop(-48, 42, Math.PI / 2, 'FOOD CORNER');
 
-    // --------------------------------------------------
-    // 8. Eastern parking and neighbourhood edge.
-    // --------------------------------------------------
+    // 9. Eastern parking and neighbourhood.
+    groundPlane(scene, 57, 38, 17, 22, '#aaa69d', 0.025);
 
-    addParking(57, 38, 17, 22);
+    for (let x = 51; x <= 63; x += 4) {
+      box(scene, x, 0.045, 38, 0.055, 0.025, 18, mat('#eee6d4'));
+    }
 
     addShop(59, -47, Math.PI / 2, 'LOCAL SHOPS');
     addShop(59, -39, Math.PI / 2, 'DAIRY SHOP');
 
-    // --------------------------------------------------
-    // 9. Metro approach and southern access.
-    // --------------------------------------------------
-
+    // 10. Metro approach.
     groundPlane(scene, 48, 58, 30, 8, '#c7b99e', 0.025);
 
     const metro = new THREE.Group();
@@ -804,17 +642,7 @@ export class Market {
       7.5
     );
 
-    // --------------------------------------------------
-    // 10. Permanent street stalls along walkways.
-    // --------------------------------------------------
-
-    const palettes = [
-      ['#e85d75', '#f4b942', '#48a9a6'],
-      ['#5b70bd', '#e6a6bc', '#e6c95b'],
-      ['#4b9b73', '#d85f43', '#e5c2a0'],
-      ['#a56ac6', '#e7a94e', '#54a9b7']
-    ];
-
+    // 11. Permanent stalls.
     const stallData = [
       [-21, -37, 0, 'EXPORT DEALS'],
       [21, -37, 1, 'DENIM CORNER'],
@@ -827,21 +655,12 @@ export class Market {
     ];
 
     for (const [x, z, palette, label] of stallData) {
-      const stall = createStall(
-        scene,
-        x,
-        z,
-        palettes[palette],
-        label
+      this.stalls.push(
+        createStall(scene, x, z, palettes[palette], label)
       );
-
-      this.stalls.push(stall);
     }
 
-    // --------------------------------------------------
-    // 11. Clothing racks beside shopfronts.
-    // --------------------------------------------------
-
+    // 12. Clothing racks.
     for (const [x, z, rotation] of [
       [-15, -30, 0],
       [15, -30, 0],
@@ -854,57 +673,57 @@ export class Market {
       this.addObstacle(x, z, 1.8, 0.8);
     }
 
-    // --------------------------------------------------
-    // 12. Trees.
-    // Kept away from the road surfaces.
-    // --------------------------------------------------
-
+    // 13. Trees.
     for (const [x, z, scale] of [
       [-57, -29, 0.8],
       [-57, 0, 0.8],
-      [-57, 48, 0.8],
+      [-57, 46, 0.8],
       [57, -30, 0.8],
       [57, 0, 0.8],
-      [57, 52, 0.8],
+      [57, 46, 0.8],
       [-40, 55, 0.7],
       [34, 55, 0.7]
     ]) {
       addTree(x, z, scale);
     }
 
-    // --------------------------------------------------
-    // 13. Streetlights.
-    // All poles are placed on the outer pavement edges.
-    // None are placed on the road centre lines.
-    // --------------------------------------------------
+    // 14. STREETLIGHTS.
+    // All lamps are placed in the outer sidewalk strips.
+    // Road centre lines are at x = -63, -48, -25, 0, 25, 48, 63.
+    // No lamp is placed on these road centre lines.
+    //
+    // The side pavement strips are between x = 51 and x = 60.
+    // Lamp x positions are deliberately kept at +/-57.
+    // Their z positions avoid the horizontal road surfaces.
 
-    const lampPositions = [
-      [-57, -58],
+    const sidewalkLampPositions = [
+      [-57, -55],
       [-57, -28],
-      [-57, 2],
+      [-57, 0],
+      [-57, 20],
       [-57, 46],
-      [57, -58],
+
+      [57, -55],
       [57, -28],
-      [57, 2],
-      [57, 46],
-      [-45, -58],
-      [-20, -58],
-      [20, -58],
-      [45, -58],
-      [-45, 58],
-      [-20, 58],
-      [20, 58],
-      [45, 58]
+      [57, 0],
+      [57, 20],
+      [57, 46]
     ];
 
-    for (const [x, z] of lampPositions) {
+    for (const [x, z] of sidewalkLampPositions) {
       addLamp(x, z);
     }
 
-    // --------------------------------------------------
-    // 14. Road markings.
-    // Simple markings on the outer access roads only.
-    // --------------------------------------------------
+    // 15. Entrance sign and road markings.
+    makeSign(
+      scene,
+      'SAROJINI NAGAR MARKET',
+      '#9a3d32',
+      0,
+      6,
+      -60,
+      12
+    );
 
     for (let x = -15; x <= 15; x += 4) {
       box(
@@ -918,16 +737,5 @@ export class Market {
         mat('#eee6d4')
       );
     }
-
-    // Market entrance sign.
-    makeSign(
-      scene,
-      'SAROJINI NAGAR MARKET',
-      '#9a3d32',
-      0,
-      6,
-      -60,
-      12
-    );
   }
 }
